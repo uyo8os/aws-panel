@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory(prefix="aws-panel-smoke-", dir="/tmp") as direc
         pg_started = True
         subprocess.run(["createdb", "-h", "127.0.0.1", "-p", str(pg_port), "-U", "aws_panel_migrator", "aws_panel_test"], check=True, capture_output=True)
         init_environment = environment | {"POSTGRES_USER": "aws_panel_migrator", "POSTGRES_DB": "aws_panel_test", "PGHOST": "127.0.0.1", "PGPORT": str(pg_port)}
-        subprocess.run(["sh", "deploy/postgres-init.sh"], cwd=root, env=init_environment, check=True, capture_output=True)
+        subprocess.run(["sh", "scripts/postgres-init.sh"], cwd=root, env=init_environment, check=True, capture_output=True)
         redis_log = (work / "redis.log").open("w")
         redis = subprocess.Popen(["redis-server", "--bind", "127.0.0.1", "--port", str(redis_port), "--save", "", "--appendonly", "no", "--dir", str(work)], stdout=redis_log, stderr=subprocess.STDOUT)
         missing_schema = subprocess.run([str(binary), "run"], env=environment, cwd=root, capture_output=True, text=True, timeout=20)

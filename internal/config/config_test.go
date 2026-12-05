@@ -15,6 +15,8 @@ func TestStrictConfiguration(t *testing.T) {
 		"worker:\n  concurrency: 12\n",
 		"log:\n  level: unsupported\n",
 		"http: {}\n---\nhttp: {}\n",
+		"http:\n  address: 0.0.0.0:0\n",
+		"auth:\n  public_url: ''\n",
 		"auth:\n  public_url: http://panel.example.com\n",
 		"auth:\n  public_url: https://user:password@panel.example.com\n",
 		"http:\n  trusted_proxies: [not-an-ip]\n",
@@ -62,14 +64,21 @@ func TestPasswordFile(t *testing.T) {
 }
 
 func TestDefaultsAndExample(t *testing.T) {
-	if Defaults().Cloud.WritesEnabled {
+	defaults := Defaults()
+	if defaults.Cloud.WritesEnabled {
 		t.Fatal("cloud writes must default to disabled")
 	}
-	if err := Defaults().Validate(); err != nil {
+	if err := defaults.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load("../../etc/aws-panel.example.yaml"); err != nil {
+	example, err := Load("../../etc/aws-panel.example.yaml")
+	if err != nil {
 		t.Fatal(err)
+	}
+	for _, cfg := range []Config{defaults, example} {
+		if cfg.HTTP.Address != "0.0.0.0:2087" || cfg.Auth.PublicURL != PublicURLAuto {
+			t.Fatal("expected automatic IPv4 access on port 2087")
+		}
 	}
 }
 func TestCloudWriteSwitchIsExplicit(t *testing.T) {

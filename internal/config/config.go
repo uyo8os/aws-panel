@@ -15,7 +15,11 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const Timezone = "Asia/Shanghai"
+const (
+	Timezone        = "Asia/Shanghai"
+	DefaultHTTPPort = "2087"
+	PublicURLAuto   = "auto"
+)
 
 // Config contains boot settings only. Business settings belong to platform.
 // There is intentionally no database-driver or configurable-timezone setting.
@@ -82,12 +86,12 @@ type Log struct {
 
 func Defaults() Config {
 	return Config{
-		HTTP:     HTTP{Address: "127.0.0.1:8080", ShutdownTimeout: 10 * time.Second},
+		HTTP:     HTTP{Address: "0.0.0.0:" + DefaultHTTPPort, ShutdownTimeout: 10 * time.Second},
 		Database: Database{Host: "127.0.0.1", Port: 5432, Name: "aws_panel", User: "aws_panel", SSLMode: "disable", MaxOpen: 12, MaxIdle: 4},
 		Redis:    Redis{Address: "127.0.0.1:6379"},
 		Worker:   Worker{Concurrency: 4, ShutdownTimeout: 15 * time.Second, HeartbeatInterval: time.Minute},
 		Log:      Log{Level: "info"},
-		Auth:     Auth{PublicURL: "http://127.0.0.1:8080", SessionTTL: 12 * time.Hour, LoginWindow: 15 * time.Minute, LoginIPLimit: 60, LoginAccountLimit: 10},
+		Auth:     Auth{PublicURL: PublicURLAuto, SessionTTL: 12 * time.Hour, LoginWindow: 15 * time.Minute, LoginIPLimit: 60, LoginAccountLimit: 10},
 	}
 }
 
@@ -188,14 +192,25 @@ func readPassword(value, path string) (string, error) {
 }
 
 func (c Config) Validate() error {
-	origin, err := url.Parse(c.Auth.PublicURL)
-	if err != nil || origin.Host == "" || origin.User != nil || origin.RawQuery != "" || origin.Fragment != "" || (origin.Path != "" && origin.Path != "/") {
-		return errors.New("auth.public_url must be an HTTP(S) origin without credentials, path or query")
+	_, httpPort, err := net.SplitHostPort(c.HTTP.Address)
+	if err != nil {
+		return errors.New("http.address must contain host and port")
 	}
-	if origin.Scheme != "https" {
-		ip, parseErr := netip.ParseAddr(origin.Hostname())
-		if origin.Scheme != "http" || (origin.Hostname() != "localhost" && (parseErr != nil || !ip.IsLoopback())) {
-			return errors.New("auth.public_url requires HTTPS; HTTP is only permitted on loopback hosts")
+	if c.Auth.PublicURL == PublicURLAuto {
+		port, err := strconv.ParseUint(httpPort, 10, 16)
+		if err != nil || port == 0 {
+			return errors.New("auth.public_url auto requires a numeric HTTP port from 1 to 65535")
+		}
+	} else {
+		origin, err := url.Parse(c.Auth.PublicURL)
+		if err != nil || origin.Host == "" || origin.User != nil || origin.RawQuery != "" || origin.Fragment != "" || (origin.Path != "" && origin.Path != "/") {
+			return errors.New("auth.public_url must be auto or an HTTP(S) origin without credentials, path or query")
+		}
+		if origin.Scheme != "https" {
+			ip, parseErr := netip.ParseAddr(origin.Hostname())
+			if origin.Scheme != "http" || (origin.Hostname() != "localhost" && (parseErr != nil || !ip.IsLoopback())) {
+				return errors.New("auth.public_url requires HTTPS for a fixed non-loopback origin")
+			}
 		}
 	}
 	if c.Auth.SessionTTL < 5*time.Minute || c.Auth.SessionTTL > 7*24*time.Hour ||
@@ -209,9 +224,6 @@ func (c Config) Validate() error {
 				return errors.New("http.trusted_proxies must contain IP addresses or CIDRs")
 			}
 		}
-	}
-	if _, _, err := net.SplitHostPort(c.HTTP.Address); err != nil {
-		return errors.New("http.address must contain host and port")
 	}
 	if _, _, err := net.SplitHostPort(c.Redis.Address); err != nil {
 		return errors.New("redis.address must contain host and port")

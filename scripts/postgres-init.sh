@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 set -eu
-# psql reads the secret directly from its environment, not command-line args.
+# Initialize the runtime role in the isolated PostgreSQL test instance.
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'
 \getenv runtime_password AWS_PANEL_DB_PASSWORD
 \getenv database_name POSTGRES_DB

@@ -13,7 +13,9 @@ import (
 
 func policy(t *testing.T) *Policy {
 	t.Helper()
-	result, err := New(config.Defaults())
+	cfg := config.Defaults()
+	cfg.Auth.PublicURL = "http://127.0.0.1:2087"
+	result, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +23,7 @@ func policy(t *testing.T) *Policy {
 }
 func request() *app.RequestContext {
 	c := app.NewContext(0)
-	c.Request.SetRequestURI("http://127.0.0.1:8080/login")
+	c.Request.SetRequestURI("http://127.0.0.1:2087/login")
 	c.Request.Header.SetMethod("POST")
 	return c
 }
@@ -35,7 +37,7 @@ func TestOriginAndCSRF(t *testing.T) {
 	if !p.CheckCSRF(c, false) {
 		t.Fatal("valid CSRF rejected")
 	}
-	for _, origin := range []string{"http://127.0.0.1:8080.evil", "http://localhost:8080", "null", "http://127.0.0.1:8080/path"} {
+	for _, origin := range []string{"http://127.0.0.1:2087.evil", "http://localhost:2087", "null", "http://127.0.0.1:2087/path"} {
 		c.Request.Header.Set("Origin", origin)
 		if p.CheckCSRF(c, false) {
 			t.Fatalf("foreign or malformed origin accepted: %s", origin)
@@ -56,6 +58,40 @@ func TestOriginAndCSRF(t *testing.T) {
 	c.Request.Header.Set("X-CSRF-Token", token.CSRF(raw, "login"))
 	if p.CheckCSRF(c, false) {
 		t.Fatal("pre-login proof reused for authenticated write")
+	}
+}
+
+func TestAutomaticIPv4Origin(t *testing.T) {
+	p, err := New(config.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := token.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name, host, origin string
+		canonical, csrf    bool
+	}{
+		{"public IPv4", "203.0.113.25:2087", "http://203.0.113.25:2087", true, true},
+		{"loopback", "127.0.0.1:2087", "http://127.0.0.1:2087", true, true},
+		{"different IPv4", "203.0.113.25:2087", "http://203.0.113.26:2087", true, false},
+		{"different scheme", "203.0.113.25:2087", "https://203.0.113.25:2087", true, false},
+		{"different port", "203.0.113.25:2088", "http://203.0.113.25:2088", false, false},
+		{"DNS hostname", "panel.example.com:2087", "http://panel.example.com:2087", false, false},
+		{"wildcard address", "0.0.0.0:2087", "http://0.0.0.0:2087", false, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			c := request()
+			c.Request.SetRequestURI("http://" + test.host + "/login")
+			c.Request.Header.Set("Cookie", p.LoginCookie+"="+raw)
+			c.Request.Header.Set("Origin", test.origin)
+			c.Request.Header.Set("X-CSRF-Token", token.CSRF(raw, "login"))
+			if p.Canonical(c) != test.canonical || p.CheckCSRF(c, true) != test.csrf {
+				t.Fatal("unexpected Host or Origin validation outcome")
+			}
+		})
 	}
 }
 func TestProxyHeadersAreScopedToTrustedPeers(t *testing.T) {

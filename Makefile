@@ -2,7 +2,7 @@ REVISION := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 BUILD_TIME := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w -X github.com/uyo8os/aws-panel/internal/app/buildinfo.Revision=$(REVISION) -X github.com/uyo8os/aws-panel/internal/app/buildinfo.BuildTime=$(BUILD_TIME)
 
-.PHONY: build run fmt fmt-check vet test test-race assets swagger generated-check check smoke preview compose-smoke
+.PHONY: build run fmt fmt-check vet test test-race assets swagger generated-check check smoke preview
 
 build:
 	mkdir -p bin
@@ -23,12 +23,13 @@ vet:
 # The PostgreSQL/Redis integration package runs well past go test's 10-minute default.
 TEST_TIMEOUT ?= 30m
 RACE_TEST_TIMEOUT ?= 60m
+TEST_ARGS ?= ./...
 
 test:
-	go test -timeout $(TEST_TIMEOUT) ./...
+	go test -timeout $(TEST_TIMEOUT) $(TEST_ARGS)
 
 test-race:
-	go test -race -timeout $(RACE_TEST_TIMEOUT) ./...
+	go test -race -timeout $(RACE_TEST_TIMEOUT) $(TEST_ARGS)
 
 assets:
 	python3 scripts/check-assets.py
@@ -46,6 +47,3 @@ smoke: build
 
 preview: build
 	python3 scripts/smoke.py --preview
-
-compose-smoke:
-	python3 scripts/compose-smoke.py --report .local/compose-acceptance.json

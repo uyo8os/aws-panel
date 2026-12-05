@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,6 +28,7 @@ type Policy struct {
 	LoginCookie   string
 	SessionTTL    time.Duration
 	LoginWindow   time.Duration
+	directIPPort  uint16
 	trusted       []netip.Prefix
 }
 
@@ -34,12 +36,24 @@ func New(cfg config.Config) (*Policy, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	origin, _ := url.Parse(cfg.Auth.PublicURL)
-	p := &Policy{Origin: canonicalOrigin(origin), Host: canonicalHost(origin.Scheme, origin.Host), Secure: origin.Scheme == "https",
+	p := &Policy{
 		SessionCookie: "__Host-aws-panel-session", LoginCookie: "__Host-aws-panel-login",
 		SessionTTL: cfg.Auth.SessionTTL, LoginWindow: cfg.Auth.LoginWindow}
+	var cookieScope string
+	if cfg.Auth.PublicURL == config.PublicURLAuto {
+		_, portText, _ := net.SplitHostPort(cfg.HTTP.Address)
+		port, _ := strconv.ParseUint(portText, 10, 16)
+		p.directIPPort = uint16(port)
+		cookieScope = "http://0.0.0.0:" + strconv.FormatUint(port, 10)
+	} else {
+		origin, _ := url.Parse(cfg.Auth.PublicURL)
+		p.Host = canonicalHost(origin.Scheme, origin.Host)
+		p.Origin = canonicalOrigin(origin)
+		p.Secure = origin.Scheme == "https"
+		cookieScope = p.Origin
+	}
 	if !p.Secure {
-		sum := sha256.Sum256([]byte(p.Origin))
+		sum := sha256.Sum256([]byte(cookieScope))
 		suffix := hex.EncodeToString(sum[:4])
 		p.SessionCookie = "aws_panel_session_dev_" + suffix
 		p.LoginCookie = "aws_panel_login_dev_" + suffix
@@ -112,21 +126,42 @@ func (p *Policy) SecureRequest(c *app.RequestContext) bool {
 	peer, ok := address(c.RemoteAddr().String())
 	return ok && p.isTrusted(peer) && strings.EqualFold(strings.TrimSpace(string(c.GetHeader("X-Forwarded-Proto"))), "https")
 }
-func (p *Policy) Canonical(c *app.RequestContext) bool {
+func (p *Policy) requestOrigin(c *app.RequestContext) string {
+	host := string(c.Request.Host())
+	if p.directIPPort != 0 {
+		if p.directIPPort == 80 && !strings.Contains(host, ":") {
+			host += ":80"
+		}
+		endpoint, err := netip.ParseAddrPort(host)
+		if err != nil || !endpoint.Addr().Is4() || endpoint.Addr().IsUnspecified() || endpoint.Port() != p.directIPPort {
+			return ""
+		}
+		return "http://" + canonicalHost("http", endpoint.String())
+	}
 	scheme := "http"
 	if p.Secure {
 		scheme = "https"
 	}
-	return canonicalHost(scheme, string(c.Request.Host())) == p.Host && (!p.Secure || p.SecureRequest(c))
+	if canonicalHost(scheme, host) != p.Host || (p.Secure && !p.SecureRequest(c)) {
+		return ""
+	}
+	return p.Origin
 }
+
+func (p *Policy) Canonical(c *app.RequestContext) bool { return p.requestOrigin(c) != "" }
+
 func (p *Policy) SameOrigin(c *app.RequestContext) bool {
+	expected := p.requestOrigin(c)
+	if expected == "" {
+		return false
+	}
 	value := string(c.GetHeader("Origin"))
 	originHeader := value != ""
 	if value == "" {
 		value = string(c.GetHeader("Referer"))
 	}
 	u, err := url.Parse(value)
-	return err == nil && u.User == nil && u.Host != "" && (!originHeader || (u.Path == "" && u.RawQuery == "" && u.Fragment == "")) && canonicalOrigin(u) == p.Origin
+	return err == nil && u.User == nil && u.Host != "" && (!originHeader || (u.Path == "" && u.RawQuery == "" && u.Fragment == "")) && canonicalOrigin(u) == expected
 }
 func (p *Policy) SessionToken(c *app.RequestContext) string { return string(c.Cookie(p.SessionCookie)) }
 func (p *Policy) LoginCSRF(c *app.RequestContext) (string, error) {
@@ -142,7 +177,7 @@ func (p *Policy) LoginCSRF(c *app.RequestContext) (string, error) {
 	return token.CSRF(raw, "login"), nil
 }
 func (p *Policy) CheckCSRF(c *app.RequestContext, login bool) bool {
-	if !p.Canonical(c) || !p.SameOrigin(c) {
+	if !p.SameOrigin(c) {
 		return false
 	}
 	name, purpose := p.SessionCookie, "session"

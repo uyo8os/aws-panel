@@ -23,7 +23,6 @@ make build
 | `make test` / `make test-race` | 单元与集成测试（集成测试默认跳过，见下文） |
 | `make smoke` | 在临时 PostgreSQL / Redis 上以 race 模式运行集成测试与 HTTP 端到端检查 |
 | `make preview` | 同 `smoke`，通过后保持运行供浏览器查看 |
-| `make compose-smoke` | 用 Docker Compose 验证初始化、升级、备份恢复与任务恢复 |
 | `make swagger` / `make generated-check` | 重新生成 / 检查 Swagger |
 | `make assets` | 校验 `web/static/vendor` 的固定版本与 SHA-256 |
 
@@ -32,7 +31,6 @@ make build
 - `go test ./...` 默认跳过需要真实 PostgreSQL / Redis 的集成测试。设置 `AWS_PANEL_TEST_DB_PORT`、`AWS_PANEL_TEST_DB_PASSWORD`、`AWS_PANEL_TEST_REDIS_ADDRESS` 指向专用实例后运行；使用独立迁移角色时另设 `AWS_PANEL_TEST_MIGRATION_USER` 与 `AWS_PANEL_TEST_MIGRATION_PASSWORD`。测试库名必须以 `aws_panel_test` 开头，测试会清空其中的成员、会话与审计表。
 - `make smoke` 需要本机的 `initdb`、`pg_ctl`、`createdb`、`psql`、`redis-server`。它只使用自己创建的临时实例，不连接已有数据库，也不使用真实 AWS 凭据；AWS 请求由本地服务模拟，经真实 SDK 签名和本地 SOCKS5 出口发送。
 - `tests/integration` 覆盖账号与代理、任务可靠性（消息丢失、响应丢失、Worker 退出、租约接管、撤权、取消与恢复）、资源同步与各业务执行器。`tests/e2e` 覆盖 HTTP 页面、权限、CSRF 与转义。
-- `make compose-smoke` 使用独立项目名、回环端口和测试密码，结束后只清理自己创建的项目。
 
 ## 接口与资源
 

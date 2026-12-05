@@ -49,6 +49,6 @@ func healthcheckCommand(path *string) *cobra.Command {
 			return nil
 		},
 	}
-	command.Flags().StringVar(&address, "address", "http://127.0.0.1:8080", "local HTTP origin")
+	command.Flags().StringVar(&address, "address", "http://127.0.0.1:"+config.DefaultHTTPPort, "local HTTP origin")
 	return command
 }

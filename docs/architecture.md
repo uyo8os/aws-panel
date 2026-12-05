@@ -133,7 +133,6 @@ internal/
 pkg/                      响应封装、日志、追踪
 web/                      模板与静态资源
 api/generated/            Swagger
-deploy/                   Dockerfile、Compose 与数据库初始化脚本
-scripts/                  备份恢复、冒烟测试、资源校验与接口生成
+scripts/                  二进制部署和发布、冒烟测试、资源校验与接口生成
 tests/                    集成测试与端到端检查
 ```

@@ -11,6 +11,7 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/cloudwego/hertz/pkg/common/ut"
+	"github.com/cloudwego/hertz/pkg/protocol"
 	"github.com/uyo8os/aws-panel/internal/auth"
 	"github.com/uyo8os/aws-panel/internal/auth/token"
 	"github.com/uyo8os/aws-panel/internal/config"
@@ -58,19 +59,67 @@ func (s *identityStub) Authenticate(_ context.Context, raw string) (identitycont
 	}
 	return identitycontract.Session{Member: identitycontract.Member{ID: 1, Username: "testadmin", DisplayName: "测试成员", Role: s.role, Active: true}, ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
+
+func (s *identityStub) Login(ctx context.Context, _ identitycontract.LoginRequest, _ auth.RequestMeta) (identitycontract.LoginGrant, error) {
+	session, err := s.Authenticate(ctx, s.raw)
+	return identitycontract.LoginGrant{Token: s.raw, Session: session}, err
+}
+
 func testDependencies(t *testing.T, fail bool) (Dependencies, *identityStub) {
 	t.Helper()
 	renderer, err := web.NewRenderer()
 	if err != nil {
 		t.Fatal(err)
 	}
-	policy, err := security.New(config.Defaults())
+	cfg := config.Defaults()
+	cfg.Auth.PublicURL = "http://127.0.0.1:" + config.DefaultHTTPPort
+	policy, err := security.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := token.New()
 	authenticator := &identityStub{raw: raw, role: identitycontract.RoleAdmin}
 	return Dependencies{Dashboard: dashboardStub{}, Platform: &platformStub{fail: fail}, Identity: authenticator, Policy: policy, Renderer: renderer, Ready: func(context.Context) bool { return !fail }}, authenticator
+}
+
+func TestLoginThroughPublicIPv4(t *testing.T) {
+	deps, _ := testDependencies(t, false)
+	policy, err := security.New(config.Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps.Policy = policy
+	h := server.New()
+	Register(h, deps)
+	const origin = "http://203.0.113.25:2087"
+	csrf := ut.PerformRequest(h.Engine, "GET", origin+"/api/v1/auth/csrf", nil)
+	var result struct {
+		Data struct {
+			Token string `json:"csrf_token"`
+		} `json:"data"`
+	}
+	if csrf.Code != 200 || json.Unmarshal(csrf.Body.Bytes(), &result) != nil || result.Data.Token == "" {
+		t.Fatalf("pre-login CSRF request failed: %d", csrf.Code)
+	}
+	var cookie protocol.Cookie
+	cookie.SetKey(policy.LoginCookie)
+	if !csrf.Header().Cookie(&cookie) {
+		t.Fatal("pre-login cookie missing")
+	}
+	const payload = `{"username":"testadmin","password":"test-password"}`
+	login := ut.PerformRequest(h.Engine, "POST", origin+"/api/v1/auth/login", &ut.Body{Body: strings.NewReader(payload), Len: len(payload)},
+		ut.Header{Key: "Content-Type", Value: "application/json"}, ut.Header{Key: "Origin", Value: origin},
+		ut.Header{Key: "Cookie", Value: policy.LoginCookie + "=" + string(cookie.Value())}, ut.Header{Key: "X-CSRF-Token", Value: result.Data.Token})
+	cookie.Reset()
+	cookie.SetKey(policy.SessionCookie)
+	if login.Code != 200 || !login.Header().Cookie(&cookie) {
+		t.Fatalf("login failed: %d", login.Code)
+	}
+	session := ut.PerformRequest(h.Engine, "GET", origin+"/api/v1/auth/session", nil,
+		ut.Header{Key: "Cookie", Value: policy.SessionCookie + "=" + string(cookie.Value())})
+	if session.Code != 200 {
+		t.Fatalf("session request failed: %d", session.Code)
+	}
 }
 func authenticatedHeaders(deps Dependencies, stub *identityStub) []ut.Header {
 	return []ut.Header{

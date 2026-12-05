@@ -9,7 +9,7 @@ on:
         description: Stable version tag (vX.Y.Z)
         required: true
         type: string
-        default: v0.1.0
+        default: v0.1.1
 
 permissions:
   contents: read
@@ -35,12 +35,8 @@ jobs:
           REQUESTED_TAG: ${{ inputs.version }}
         run: bash scripts/release.sh verify
 
-  checks:
-    needs: verify
-    uses: ./.github/workflows/checks.yml
-
   build:
-    needs: [verify, checks]
+    needs: verify
     strategy:
       matrix:
         include:
@@ -57,6 +53,16 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: Run unit tests and validate release configuration
+        if: matrix.arch == 'amd64'
+        env:
+          CGO_ENABLED: '0'
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          bash -n scripts/deploy.sh
+          bash -n scripts/release.sh
+          grep -Fx "        default: $RELEASE_TAG" .github/workflows/publish-release.yml
+          make test TEST_ARGS='-trimpath ./...'
       - name: Build, verify and package the native binary
         env:
           RELEASE_TAG: ${{ needs.verify.outputs.tag }}

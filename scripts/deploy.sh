@@ -8,7 +8,7 @@ readonly prefix=/opt/aws-panel config_dir=/etc/aws-panel data_dir=/var/lib/aws-p
 readonly log_dir=/var/log/aws-panel unit_dir=/etc/systemd/system
 readonly launcher=/usr/local/sbin/aws-panel-deploy lock_dir=/run/aws-panel-deploy
 readonly app_unit=aws-panel.service pg_unit=aws-panel-postgres.service redis_unit=aws-panel-redis.service
-readonly pg_port=55432 redis_port=56379
+readonly http_port=2087 pg_port=55432 redis_port=56379
 readonly pg_data=$data_dir/postgres config=$config_dir/aws-panel.yaml
 readonly marker=$config_dir/.managed complete=$config_dir/.installed
 readonly keyring=$data_dir/keys/keyring.json
@@ -185,13 +185,13 @@ write_configuration() {
     ensure_secret "$config_dir/migration.password" root 0600
     ensure_secret "$config_dir/redis.password" "$panel_user" 0640
     if [[ ! -f $config ]]; then
-        cat > "$config" <<'YAML'
+        cat > "$config" <<YAML
 # Managed database, Redis and keyring settings are loaded from backend.env.
 http:
-  address: 127.0.0.1:8080
+  address: 0.0.0.0:$http_port
   trusted_proxies: []
 auth:
-  public_url: http://127.0.0.1:8080
+  public_url: auto
 cloud:
   writes_enabled: false
 YAML
@@ -382,7 +382,7 @@ install_panel() {
         rm -- "$config_dir/bootstrap.password"
     fi
     touch "$complete"
-    printf 'AWS Panel %s installed. Default URL: http://127.0.0.1:8080\n' "$target"
+    printf 'AWS Panel %s installed. Open http://<server-ipv4>:%s\n' "$target" "$http_port"
 }
 
 save_backup() {

@@ -14,49 +14,36 @@ sudo -u aws-panel env "${backend[@]}" /opt/aws-panel/aws-panel \
   --config /etc/aws-panel/aws-panel.yaml vault status
 ```
 
-应用日志在 `/var/log/aws-panel/app.log`。数据库和 Redis 的日志分别为同目录下的 `postgres.log` 和 `redis.log`。以下备份和恢复命令适用于已有的 `deploy/compose.yaml` 实例。
+应用日志在 `/var/log/aws-panel/app.log`。数据库和 Redis 的日志分别为同目录下的 `postgres.log` 和 `redis.log`。
 
 ## 离线备份
 
-`scripts/compose-backup.py` 需要 Python 3 与 Docker Compose，按标准服务名、数据库名和角色名工作。数据库和主密钥分别输出到两个新建的私有目录，不覆盖已有备份。
-
-1. 停止 app，以及其他使用该数据库的实例；PostgreSQL 和 Redis 保持运行。
-2. 选择两个独立保存的位置，分别存放数据库和主密钥。
-3. 运行备份，确认完成提示和 `manifest.json` 存在后恢复应用。
+一键安装的实例可在升级之外手动备份。暂停主密钥轮换和其他数据库写入，保持 PostgreSQL 和 Redis 运行。以下命令会在应用停止期间导出数据库和主密钥，命令结束时恢复应用。
 
 ```sh
-docker compose --project-name aws-panel --env-file deploy/.env -f deploy/compose.yaml stop app
-python3 scripts/compose-backup.py backup \
-  --project aws-panel --env-file deploy/.env \
-  --database-dir /srv/backups/aws-panel/2026-11-05-db \
-  --key-dir /srv/key-backups/aws-panel/2026-11-05-keys
-docker compose --project-name aws-panel --env-file deploy/.env -f deploy/compose.yaml up -d app
+sudo bash <<'SH'
+set -eu
+umask 077
+backup=$(mktemp -d /var/lib/aws-panel/backups/manual-XXXXXX)
+systemctl stop aws-panel
+trap 'systemctl start aws-panel' EXIT
+runuser -u postgres -- pg_dump --host /var/lib/aws-panel/postgres --port 55432 \
+  --username postgres --dbname aws_panel --format=custom > "$backup/database.dump"
+install -m 0600 /var/lib/aws-panel/keys/keyring.json "$backup/keyring.json"
+/opt/aws-panel/aws-panel version > "$backup/version.txt"
+printf 'Backup complete: %s\n' "$backup"
+SH
 ```
 
-备份工具会检查应用已停止、运行角色没有活动会话，并验证当前 schema 和所有密文可以解密。导出期间持有与凭据变更、主密钥轮换相同的数据库锁，保证数据库快照与密钥文件一致。
-
-- 数据库使用 `pg_dump` 自定义归档格式，保留对象所有者和 ACL（包括审计表不可改写、运行身份不能写迁移版本表等约束）。
-- `manifest.json` 记录 schema、应用版本和两个文件的 SHA-256，是完成标记和损坏检查，不是数字签名。中途失败的目录没有完成标记，不能当作有效备份。
-- 主密钥目录 0700、文件 0600。数据库归档包含成员密码哈希、会话哈希和加密凭据，同样需要私有存储。工具不会上传任何内容。
+数据库归档保留对象所有者和 ACL。收到完成提示后，把同一目录中的两个文件分别存入私有备份位置，并保留配对关系。主密钥目录使用 0700，文件使用 0600。数据库归档包含成员密码哈希、会话哈希和加密凭据，也应使用私有存储。
 
 Redis 不保存任务的权威状态，不需要备份。恢复后使用空 Redis，由 PostgreSQL 中的任务与 outbox 重建待投递消息；登录限流计数不保留。
 
-## 恢复到新项目
+## 恢复到新实例
 
-准备一份独立的 env 文件：新的数据库密码、不同的 HTTP 端口与 `AWS_PANEL_PUBLIC_URL`、与备份 schema 匹配的 `AWS_PANEL_IMAGE`，并显式设置 `AWS_PANEL_CLOUD_WRITES_ENABLED=false`。使用新的 Compose 项目名，从空数据卷恢复。
+使用与备份 schema 匹配的二进制，准备空的 PostgreSQL 数据库和 Redis 实例，创建对应的迁移角色和运行角色。保持应用停止，并在配置中关闭云端写入。
 
-```sh
-docker compose --project-name aws-panel-restore --env-file deploy/restore.env -f deploy/compose.yaml up -d postgres redis
-python3 scripts/compose-backup.py restore \
-  --project aws-panel-restore --env-file deploy/restore.env \
-  --database-dir /srv/backups/aws-panel/2026-11-05-db \
-  --key-dir /srv/key-backups/aws-panel/2026-11-05-keys
-docker compose --project-name aws-panel-restore --env-file deploy/restore.env -f deploy/compose.yaml up -d app
-```
-
-恢复工具拒绝以下情况：应用正在运行、目标数据库或 Redis 非空、目标密钥文件已存在、云端写入开启、归档校验和不匹配。它不删除现有项目、不替换旧密钥，也不自动启动应用。
-
-恢复后工具会验证 schema、全部密文和运行角色的关键权限，并撤销备份中的所有会话。之后：
+用 `pg_restore --exit-on-error --single-transaction` 将归档导入空库，保留对象所有者和 ACL。将配对的 `keyring.json` 安装到配置指定的路径，所有者设为应用运行账号，权限设为 0600。完成后运行 `migrate status` 和 `vault status`，核对运行角色权限并撤销从备份恢复的旧会话，再启动应用。
 
 1. 管理员用备份时有效的密码登录。若备份早于成员禁用、角色或密码变更，先核对这些访问控制记录，再开放团队访问。
 2. 检查账号、连接、代理、任务与审计，重新验证连接。
@@ -67,7 +54,7 @@ docker compose --project-name aws-panel-restore --env-file deploy/restore.env -f
 
 ## 主密钥轮换
 
-主密钥文件位于 `secrets.keyring_file`（Compose 中为 `vault-keys` 卷）。数据库只保存带密钥 ID、随机 nonce 和所有者绑定的 AES-256-GCM 密文：AWS 密钥、Session Token、External ID、代理认证以及实例 root 密码哈希都在其中。
+主密钥由 `secrets.keyring_file` 指定，一键安装时位于 `/var/lib/aws-panel/keys/keyring.json`。数据库保存带密钥 ID、随机 nonce 和所有者绑定的 AES-256-GCM 密文，覆盖 AWS 密钥、Session Token、External ID、代理认证以及实例 root 密码哈希。
 
 ```sh
 ./bin/aws-panel vault status
@@ -77,13 +64,6 @@ docker compose --project-name aws-panel-restore --env-file deploy/restore.env -f
 ./bin/aws-panel vault reencrypt
 # 确认数据库和需要恢复的旧备份都不再依赖旧密钥后
 ./bin/aws-panel vault retire --key-id old-key-id
-```
-
-Compose 部署通过可写挂载的工具服务运行：
-
-```sh
-docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm vault vault status
-docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm vault vault rotate
 ```
 
 - `init` 只创建新文件，从不覆盖已有密钥。不要用重新初始化代替恢复旧密钥。
@@ -96,8 +76,8 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm vault vaul
 
 | 现象 | 处理 |
 | --- | --- |
-| 应用未就绪 | 查看 Compose 健康状态与应用日志，运行 `migrate status`，检查数据库与 Redis 连接 |
-| 密钥不可用或解密失败 | 检查 `vault-keys` 挂载、0600 权限及与数据库的备份对应关系；不要重新初始化覆盖旧密钥 |
+| 应用未就绪 | 查看 `systemctl status aws-panel` 与应用日志，运行 `migrate status`，检查数据库与 Redis 连接 |
+| 密钥不可用或解密失败 | 检查密钥文件路径、0600 权限及与数据库的备份对应关系 |
 | AWS 身份或代理失败 | 查看连接验证结果中的分层错误（配置、代理、网络、TLS、AWS、账号匹配）；代理故障不会回退直连 |
 | 任务不推进 | 查看任务步骤的错误、下次检查时间、发起成员当前权限和连接版本；数据库是任务状态的权威记录 |
 | Redis 数据丢失 | 修复 Redis 并保持原 PostgreSQL；维护循环会补投未完成步骤，已发出的云端请求先核对 |
