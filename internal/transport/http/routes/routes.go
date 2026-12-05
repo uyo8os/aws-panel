@@ -51,6 +51,7 @@ type Dependencies struct {
 	Compute     compute.Service
 	Dashboard   dashboard.Service
 	Quotas      quotas.Service
+	Version     string
 	Diagnostics bool
 	Shutdown    <-chan struct{}
 	Policy      *security.Policy
@@ -70,7 +71,7 @@ func Register(h *server.Hertz, deps Dependencies) {
 	computeOps := computehttp.New(deps.Compute, deps.Renderer)
 	addressOps := addresseshttp.New(deps.Addresses, deps.Renderer)
 	quotaViews := quotashttp.New(deps.Quotas, deps.Renderer)
-	about := platformhttp.NewAbout(deps.Renderer)
+	about := platformhttp.NewAbout(deps.Renderer, deps.Version)
 	require := func(action string) app.HandlerFunc {
 		return middleware.RequireSession(deps.Identity, deps.Policy, action)
 	}

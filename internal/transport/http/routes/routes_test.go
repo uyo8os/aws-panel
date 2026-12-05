@@ -12,7 +12,6 @@ import (
 	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/cloudwego/hertz/pkg/common/ut"
 	"github.com/cloudwego/hertz/pkg/protocol"
-	"github.com/uyo8os/aws-panel/internal/app/buildinfo"
 	"github.com/uyo8os/aws-panel/internal/auth"
 	"github.com/uyo8os/aws-panel/internal/auth/token"
 	"github.com/uyo8os/aws-panel/internal/config"
@@ -226,6 +225,7 @@ func TestViewerCannotManageMembersOrReadAudit(t *testing.T) {
 
 func TestAboutPageAndUpdatePermissions(t *testing.T) {
 	deps, stub := testDependencies(t, false)
+	deps.Version = "1.2.3"
 	h := server.New()
 	Register(h, deps)
 	for _, role := range []string{identitycontract.RoleAdmin, identitycontract.RoleViewer} {
@@ -235,7 +235,7 @@ func TestAboutPageAndUpdatePermissions(t *testing.T) {
 			t.Fatalf("about page for %s returned %d", role, response.Code)
 		}
 		body := response.Body.String()
-		for _, expected := range []string{`href="/about" aria-current="page"`, "v" + buildinfo.Version, `hx-post="/about/check-update"`, "检查更新"} {
+		for _, expected := range []string{`href="/about" aria-current="page"`, "<code>v1.2.3</code>", `hx-post="/about/check-update"`, "检查更新"} {
 			if !strings.Contains(body, expected) {
 				t.Errorf("about page for %s missing %q", role, expected)
 			}

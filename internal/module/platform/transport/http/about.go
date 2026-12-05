@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/cloudwego/hertz/pkg/app"
-	"github.com/uyo8os/aws-panel/internal/app/buildinfo"
 	"github.com/uyo8os/aws-panel/internal/transport/http/view"
 	"github.com/uyo8os/aws-panel/web"
 )
@@ -23,8 +22,9 @@ const (
 var stableTag = regexp.MustCompile(`^v([0-9]+)\.([0-9]+)\.([0-9]+)$`)
 
 type AboutHandler struct {
-	renderer *web.Renderer
-	client   *http.Client
+	renderer   *web.Renderer
+	client     *http.Client
+	versionTag string
 }
 
 type updateResult struct {
@@ -38,8 +38,12 @@ type aboutPage struct {
 	Update  updateResult
 }
 
-func NewAbout(renderer *web.Renderer) *AboutHandler {
-	return &AboutHandler{renderer: renderer, client: &http.Client{Timeout: 5 * time.Second}}
+func NewAbout(renderer *web.Renderer, version string) *AboutHandler {
+	return &AboutHandler{
+		renderer:   renderer,
+		client:     &http.Client{Timeout: 5 * time.Second},
+		versionTag: "v" + version,
+	}
 }
 
 func (h *AboutHandler) Page(ctx context.Context, c *app.RequestContext) {
@@ -47,7 +51,7 @@ func (h *AboutHandler) Page(ctx context.Context, c *app.RequestContext) {
 }
 
 func (h *AboutHandler) CheckUpdate(ctx context.Context, c *app.RequestContext) {
-	result, status := h.checkRelease(ctx, "v"+buildinfo.Version)
+	result, status := h.checkRelease(ctx)
 	if strings.EqualFold(string(c.GetHeader("HX-Request")), "true") {
 		body, err := h.renderer.Render("about-update-result", result)
 		view.HTML(c, status, body, err)
@@ -58,12 +62,12 @@ func (h *AboutHandler) CheckUpdate(ctx context.Context, c *app.RequestContext) {
 
 func (h *AboutHandler) renderPage(ctx context.Context, c *app.RequestContext, result updateResult, status int) {
 	layout := view.Layout(ctx, "关于", "about")
-	model := aboutPage{Version: "v" + buildinfo.Version, CSRF: layout.CSRF, Update: result}
+	model := aboutPage{Version: h.versionTag, CSRF: layout.CSRF, Update: result}
 	body, err := h.renderer.Page("about", layout, model)
 	view.HTML(c, status, body, err)
 }
 
-func (h *AboutHandler) checkRelease(ctx context.Context, current string) (updateResult, int) {
+func (h *AboutHandler) checkRelease(ctx context.Context) (updateResult, int) {
 	unavailable := updateResult{Message: "暂时无法检查更新，请稍后重试。"}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, latestReleaseURL, nil)
 	if err != nil {
@@ -88,7 +92,7 @@ func (h *AboutHandler) checkRelease(ctx context.Context, current string) (update
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&release); err != nil {
 		return unavailable, http.StatusServiceUnavailable
 	}
-	order, valid := compareVersionTags(release.Tag, current)
+	order, valid := compareVersionTags(release.Tag, h.versionTag)
 	if !valid {
 		return unavailable, http.StatusServiceUnavailable
 	}

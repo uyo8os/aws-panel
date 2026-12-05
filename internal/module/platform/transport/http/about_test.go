@@ -42,7 +42,8 @@ func TestCheckRelease(t *testing.T) {
 		{name: "timeout", requestError: context.DeadlineExceeded, status: 503, message: "暂时无法检查更新，请稍后重试。"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			handler := AboutHandler{client: &http.Client{Transport: releaseTransport(func(req *http.Request) (*http.Response, error) {
+			handler := NewAbout(nil, "1.9.10")
+			handler.client.Transport = releaseTransport(func(req *http.Request) (*http.Response, error) {
 				if req.Method != http.MethodGet || req.URL.String() != latestReleaseURL {
 					t.Fatalf("unexpected GitHub request: %s %s", req.Method, req.URL)
 				}
@@ -50,8 +51,8 @@ func TestCheckRelease(t *testing.T) {
 					return nil, tc.requestError
 				}
 				return &http.Response{StatusCode: tc.upstream, Body: io.NopCloser(strings.NewReader(tc.json))}, nil
-			})}}
-			result, status := handler.checkRelease(t.Context(), "v1.9.10")
+			})
+			result, status := handler.checkRelease(t.Context())
 			if status != tc.status || result.Message != tc.message || result.URL != tc.url {
 				t.Fatalf("unexpected result (%d): %+v", status, result)
 			}

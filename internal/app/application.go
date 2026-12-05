@@ -126,6 +126,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		Inventory: inventoryService,
 		Regions:   regionService,
 		Lightsail: lightsailService, Addresses: addressService, Quotas: quotaService, Compute: computeService, Dashboard: dashboardService,
+		Version:  buildinfo.Version,
 		Shutdown: ctx.Done(),
 		Ready: func(ctx context.Context) bool {
 			if !ready.Ready() || !worker.Ready() {
