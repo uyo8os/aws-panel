@@ -70,6 +70,7 @@ func Register(h *server.Hertz, deps Dependencies) {
 	computeOps := computehttp.New(deps.Compute, deps.Renderer)
 	addressOps := addresseshttp.New(deps.Addresses, deps.Renderer)
 	quotaViews := quotashttp.New(deps.Quotas, deps.Renderer)
+	about := platformhttp.NewAbout(deps.Renderer)
 	require := func(action string) app.HandlerFunc {
 		return middleware.RequireSession(deps.Identity, deps.Policy, action)
 	}
@@ -105,6 +106,8 @@ func Register(h *server.Hertz, deps Dependencies) {
 	h.POST("/api/v1/members", require(identitycontract.ActionMembersManage), csrf, handlers.CreateMember)
 	h.PATCH("/api/v1/members/:id", require(identitycontract.ActionMembersManage), csrf, handlers.UpdateMember)
 	h.GET("/audit", require(identitycontract.ActionAuditRead), platformhttp.Audit(deps.Platform, deps.Renderer))
+	h.GET("/about", require(identitycontract.ActionSystemRead), about.Page)
+	h.POST("/about/check-update", require(identitycontract.ActionSystemRead), csrf, about.CheckUpdate)
 	h.GET("/api/v1/audit", require(identitycontract.ActionAuditRead), platformhttp.Audit(deps.Platform, deps.Renderer))
 	h.GET("/api/v1/system", require(identitycontract.ActionSystemRead), platformhttp.SystemStatus(deps.Platform))
 	h.GET("/", require(identitycontract.ActionSystemRead), dashboardViews.Page)

@@ -12,6 +12,7 @@ import (
 	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/cloudwego/hertz/pkg/common/ut"
 	"github.com/cloudwego/hertz/pkg/protocol"
+	"github.com/uyo8os/aws-panel/internal/app/buildinfo"
 	"github.com/uyo8os/aws-panel/internal/auth"
 	"github.com/uyo8os/aws-panel/internal/auth/token"
 	"github.com/uyo8os/aws-panel/internal/config"
@@ -220,6 +221,40 @@ func TestViewerCannotManageMembersOrReadAudit(t *testing.T) {
 	response := ut.PerformRequest(h.Engine, "GET", deps.Policy.Origin+"/", nil, authenticatedHeaders(deps, stub)...)
 	if response.Code != 200 || strings.Contains(response.Body.String(), `href="/members"`) {
 		t.Fatal("viewer dashboard must omit member administration")
+	}
+}
+
+func TestAboutPageAndUpdatePermissions(t *testing.T) {
+	deps, stub := testDependencies(t, false)
+	h := server.New()
+	Register(h, deps)
+	for _, role := range []string{identitycontract.RoleAdmin, identitycontract.RoleViewer} {
+		stub.role = role
+		response := ut.PerformRequest(h.Engine, "GET", deps.Policy.Origin+"/about", nil, authenticatedHeaders(deps, stub)...)
+		if response.Code != 200 {
+			t.Fatalf("about page for %s returned %d", role, response.Code)
+		}
+		body := response.Body.String()
+		for _, expected := range []string{`href="/about" aria-current="page"`, "v" + buildinfo.Version, `hx-post="/about/check-update"`, "检查更新"} {
+			if !strings.Contains(body, expected) {
+				t.Errorf("about page for %s missing %q", role, expected)
+			}
+		}
+		if role == identitycontract.RoleAdmin {
+			audit, about := strings.Index(body, `href="/audit"`), strings.Index(body, `href="/about"`)
+			if audit < 0 || about <= audit {
+				t.Error("about link must follow audit")
+			}
+		}
+	}
+	updatePath := deps.Policy.Origin + "/about/check-update"
+	guest := ut.PerformRequest(h.Engine, "POST", updatePath, nil, ut.Header{Key: "HX-Request", Value: "true"})
+	if guest.Code != 401 || guest.Header().Get("HX-Redirect") != "/login" {
+		t.Fatalf("anonymous update check returned %d", guest.Code)
+	}
+	withoutToken := ut.PerformRequest(h.Engine, "POST", updatePath, nil, ut.Header{Key: "Cookie", Value: deps.Policy.SessionCookie + "=" + stub.raw}, ut.Header{Key: "Origin", Value: deps.Policy.Origin})
+	if withoutToken.Code != 403 || !strings.Contains(withoutToken.Body.String(), "请求验证失败") {
+		t.Fatalf("update check without CSRF token returned %d", withoutToken.Code)
 	}
 }
 
