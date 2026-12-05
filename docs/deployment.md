@@ -22,13 +22,13 @@ AWS Panel 是一个 Go 二进制，在同一进程中运行 HTTP 服务、任务
 
 ```sh
 sudo aws-panel-deploy upgrade        # 最新稳定版
-# sudo aws-panel-deploy upgrade v0.1.1  # 指定版本
+# sudo aws-panel-deploy upgrade v0.1.2  # 指定版本
 sudo aws-panel-deploy uninstall --yes  # 永久删除该实例与数据
 ```
 
 升级先校验发布包和程序版本，再停止应用并备份 PostgreSQL 与主密钥，然后执行向上迁移、检查密钥状态并等待新服务就绪。备份位于 `/var/lib/aws-panel/backups`。如果迁移失败，保留配对备份和故障日志供恢复。数据库 schema 需要和二进制版本匹配，回退时应同时恢复升级前的数据库与主密钥。
 
-已有安装升级到 `v0.1.1` 后，要切换到公网 IPv4 直连，可在 `/etc/aws-panel/aws-panel.yaml` 中设置 `http.address` 为 `0.0.0.0:2087`，`auth.public_url` 为 `auto`，再运行 `sudo systemctl restart aws-panel`。
+已有安装升级到 `v0.1.1` 或更新版本后，要切换到公网 IPv4 直连，可在 `/etc/aws-panel/aws-panel.yaml` 中设置 `http.address` 为 `0.0.0.0:2087`，`auth.public_url` 为 `auto`，再运行 `sudo systemctl restart aws-panel`。
 
 已有任务固定使用提交时的执行器与输入版本。新版本缺少匹配的执行器时，相关任务进入“需要处理”。
 
