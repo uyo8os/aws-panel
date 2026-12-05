@@ -1,6 +1,20 @@
 # 备份、恢复与运维
 
-本页针对 `deploy/compose.yaml` 的单实例部署。数据库与主密钥必须配对备份、配对恢复：数据库中的凭据密文只能由对应的主密钥解密。
+数据库与主密钥必须配对备份、配对恢复，数据库中的凭据密文只能由对应的主密钥解密。
+
+## 二进制安装运维
+
+`aws-panel-deploy upgrade` 会在停止应用后写出 `database.dump` 和 `keyring.json`，存入 `/var/lib/aws-panel/backups` 的同一个私有目录。按[二进制部署说明](deployment.md#升级与完整卸载)管理升级和卸载。需要保留的备份应另外保存，且数据库归档与密钥都应使用私有存储。
+
+使用本机安装的二进制管理主密钥时，以 `aws-panel` 用户运行并加载安装器生成的运行参数。以下命令可在 Bash 中查看密钥状态，把 `status` 改为 `rotate` 可轮换密钥。
+
+```bash
+mapfile -t backend < /etc/aws-panel/backend.env
+sudo -u aws-panel env "${backend[@]}" /opt/aws-panel/aws-panel \
+  --config /etc/aws-panel/aws-panel.yaml vault status
+```
+
+应用日志在 `/var/log/aws-panel/app.log`。数据库和 Redis 的日志分别为同目录下的 `postgres.log` 和 `redis.log`。以下备份和恢复命令适用于已有的 `deploy/compose.yaml` 实例。
 
 ## 离线备份
 

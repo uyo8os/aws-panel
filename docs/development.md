@@ -2,7 +2,7 @@
 
 ## 本地运行
 
-需要 Go（版本见 `go.mod`）、PostgreSQL 与 Redis；不需要 Node.js。按[部署与配置](deployment.md#二进制部署)准备配置后：
+需要 Go（版本见 `go.mod`）、PostgreSQL 与 Redis；不需要 Node.js。按[部署与配置](deployment.md#从源码构建二进制)准备配置后：
 
 ```sh
 make build

@@ -1,0 +1,101 @@
+name: Publish release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version tag (vX.Y.Z)
+        required: true
+        type: string
+        default: v0.1.0
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-release-${{ inputs.version || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.verify.outputs.tag }}
+      commit: ${{ steps.verify.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify version, tag and release availability
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.version }}
+        run: bash scripts/release.sh verify
+
+  checks:
+    needs: verify
+    uses: ./.github/workflows/checks.yml
+
+  build:
+    needs: [verify, checks]
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build, verify and package the native binary
+        env:
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          [[ $(go env GOARCH) == "$TARGET_ARCH" ]]
+          make build
+          actual=$(bin/aws-panel version)
+          if [[ $actual != "AWS Panel ${RELEASE_TAG#v} ("* ]]; then
+            printf 'Built program version does not match %s: %s\n' "$RELEASE_TAG" "$actual" >&2
+            exit 1
+          fi
+          mkdir -p build/package build/release
+          install -m 0755 bin/aws-panel build/package/aws-panel
+          install -m 0755 scripts/deploy.sh build/package/aws-panel-deploy
+          cp etc/aws-panel.example.yaml LICENSE-MIT LICENSE-APACHE build/package/
+          tar -czf "build/release/aws-panel_linux_${TARGET_ARCH}.tar.gz" -C build/package .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: build/release/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-linux-*
+          merge-multiple: true
+          path: build/publish
+      - name: Publish the verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.version }}
+        run: bash scripts/release.sh publish build/publish

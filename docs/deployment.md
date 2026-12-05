@@ -2,9 +2,37 @@
 
 AWS Panel 是一个 Go 二进制，在同一进程中运行 HTTP 服务、任务 Worker、调度器和 outbox 发布器。依赖 PostgreSQL 与 Redis，一个部署服务一个团队。
 
-## Docker Compose 部署
+## 二进制部署
 
-推荐使用 `deploy/compose.yaml`，它包含应用、迁移工具、主密钥工具、PostgreSQL 和 Redis。
+[一键安装命令](../README.md#快速开始)适用于带 systemd 的 Debian 或 Ubuntu（x86_64、ARM64）。安装前需要 `curl`、`sudo` 和可用的 GitHub Release。安装器通过 APT 补齐依赖，默认监听 `127.0.0.1:8080`，专用 PostgreSQL、Redis 分别监听 `127.0.0.1:55432` 和 `127.0.0.1:56379`。初始化完成后会打印管理员 `admin` 的随机密码。
+
+| 位置 | 内容 |
+| --- | --- |
+| `/opt/aws-panel` | 二进制、部署脚本 |
+| `/etc/aws-panel/aws-panel.yaml` | HTTP、认证、代理与云端写入配置 |
+| `/etc/aws-panel/backend.env` | 私有数据库、Redis 和主密钥的运行参数 |
+| `/var/lib/aws-panel` | 独立 PostgreSQL、Redis、主密钥和配对备份 |
+| `/var/log/aws-panel` | 应用、PostgreSQL 和 Redis 日志 |
+
+用 `sudo systemctl status aws-panel aws-panel-postgres aws-panel-redis` 查看服务。修改应用配置后运行 `sudo systemctl restart aws-panel`。自设 HTTP 端口时同步调整 `auth.public_url`。从其他主机访问时，按[反向代理设置](#https-与反向代理)提供 HTTPS。
+
+## 升级与完整卸载
+
+```sh
+sudo aws-panel-deploy upgrade        # 最新稳定版
+# sudo aws-panel-deploy upgrade v0.1.0  # 指定版本
+sudo aws-panel-deploy uninstall --yes  # 永久删除该实例与数据
+```
+
+升级先校验发布包和程序版本，再停止应用并备份 PostgreSQL 与主密钥，然后执行向上迁移、检查密钥状态并等待新服务就绪。备份位于 `/var/lib/aws-panel/backups`。如果迁移失败，保留配对备份和故障日志供恢复。数据库 schema 需要和二进制版本匹配，回退时应同时恢复升级前的数据库与主密钥。
+
+已有任务固定使用提交时的执行器与输入版本。新版本缺少匹配的执行器时，相关任务进入“需要处理”。
+
+卸载清理三个 systemd 服务、项目运行账号和组、安装器入口以及表中列出的所有目录。PostgreSQL、Redis 等 APT 软件包供系统共用，其他实例的数据由各自部署管理。执行卸载前把需要留存的备份复制到安装目录之外。
+
+## 现有 Docker Compose 部署
+
+`deploy/compose.yaml` 继续支持已有容器部署和源码构建，包含应用、迁移工具、主密钥工具、PostgreSQL 和 Redis。
 
 使用 ZIP 下载时，解压后进入项目目录，从 `cp` 开始执行。[下载源码 ZIP](https://github.com/uyo8os/aws-panel/archive/refs/heads/main.zip)
 
@@ -25,6 +53,8 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build app
 - 应用只映射宿主机的 `127.0.0.1:8080`，PostgreSQL 和 Redis 不映射宿主机端口。
 - 停止服务会保留数据卷；重新部署应用不需要再次初始化。schema 变更通过 `migrate` 服务单独执行。
 
+升级已有 Compose 实例时，先停止应用并完成[配对备份](operations.md#离线备份)。使用目标版本源码和 `run --rm --build migrate` 应用迁移，检查 schema 和密钥状态后再启动应用。
+
 `deploy/.env` 中的变量：
 
 | 变量 | 说明 |
@@ -38,37 +68,9 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build app
 | `AWS_PANEL_CLOUD_WRITES_ENABLED` | 云端写入开关，默认 `false` |
 | `AWS_PANEL_DIAGNOSTICS` | 管理员本地任务自检，默认 `false` |
 
-### 使用预构建镜像
+## 从源码构建二进制
 
-CI 在检查全部通过后，把多架构镜像（`linux/amd64`、`linux/arm64`）发布到 GitHub Container Registry：
-
-| 标签 | 来源 |
-| --- | --- |
-| `main` | `main` 分支的最新提交 |
-| `sha-<短提交号>` | 对应 `main` 提交，适合固定部署版本 |
-| `1.2.3`、`1.2`、`latest` | 推送 `v1.2.3` 这类版本标签时发布；`latest` 指向最新版本 |
-
-在 `deploy/.env` 中设置镜像，并去掉命令中的 `--build`，改为先拉取：
-
-```sh
-# deploy/.env
-AWS_PANEL_IMAGE=ghcr.io/uyo8os/aws-panel:main
-```
-
-```sh
-docker compose --env-file deploy/.env -f deploy/compose.yaml pull migrate vault app
-docker compose --env-file deploy/.env -f deploy/compose.yaml up -d postgres redis
-docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm migrate
-docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm vault vault init
-docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm app admin init --username admin
-docker compose --env-file deploy/.env -f deploy/compose.yaml up -d app
-```
-
-如果拉取时提示需要认证，在 GitHub 的包设置中把 `aws-panel` 镜像设为 Public，或先用具有 `read:packages` 权限的令牌执行 `docker login ghcr.io`。
-
-## 二进制部署
-
-需要 Go（版本见 `go.mod`）、PostgreSQL 和 Redis。数据库与角色需事先创建，迁移只管理已有数据库中的表。在[获取源码](#docker-compose-部署)后，进入项目目录执行以下命令。
+需要 Go（版本见 `go.mod`）、PostgreSQL 和 Redis。数据库与角色需事先创建，迁移只管理已有数据库中的表。在[获取源码](#现有-docker-compose-部署)后进入项目目录。
 
 ```sh
 cp etc/aws-panel.example.yaml etc/aws-panel.yaml
@@ -134,16 +136,6 @@ TLS 在反向代理终止时，代理需保留 `Host`、设置 `X-Forwarded-Prot
 `cloud.writes_enabled` 为 `false` 时，面板可以查询 AWS、加载创建目录并生成预览，但提交云端写任务会返回 `CLOUD_WRITES_DISABLED`，顶部栏显示“预览模式”。开关在任务提交和每一次实际写请求前都会检查；关闭后，已经发出的请求仍会只读核对结果，不会发出新的写请求。
 
 开启前请按 [IAM 权限](iam.md) 配置目标账号，然后设置开关并重启应用。只读采集（概览刷新、资源同步、配额查询）不受该开关影响。
-
-## 升级
-
-1. 记录当前镜像版本、schema 和活动任务；停止应用，按[运维](operations.md#离线备份)完成配对备份。
-2. 使用预构建镜像时，把 `AWS_PANEL_IMAGE` 设置为 `ghcr.io/uyo8os/aws-panel:<目标标签>`，然后[拉取镜像](#使用预构建镜像)。自行构建时，从 [uyo8os/aws-panel](https://github.com/uyo8os/aws-panel) 获取目标版本，运行迁移服务时加上 `--build`。用目标版本执行 `migrate up`，再运行 `migrate status` 与 `vault status`。
-3. 启动新应用，检查健康状态、登录和任务中心。
-
-只提供向上迁移。不要仅回退镜像后强行启动旧二进制；需要回退时恢复升级前的数据库和主密钥。
-
-已有任务固定使用提交时的执行器与输入版本。新版本缺少匹配的执行器时，相关任务进入“需要处理”，不会以新语义继续执行旧输入。
 
 ## 健康检查
 

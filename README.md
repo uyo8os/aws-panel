@@ -21,35 +21,56 @@
 | 页面 | Go html/template、htmx、Tabler，静态资源嵌入二进制，无需 Node.js |
 | 数据 | PostgreSQL（GORM、golang-migrate）；Redis 用于队列、缓存和限流 |
 | AWS | AWS SDK for Go v2，每个连接独立的 HTTP 客户端与出口 |
-| 部署 | Docker Compose：应用、PostgreSQL、Redis |
+| 部署 | Linux 二进制、systemd、独立 PostgreSQL 和 Redis |
 
 界面、日志、数据库会话和调度统一使用北京时间（Asia/Shanghai）。
 
 ## 快速开始
 
-使用 Docker Compose 部署：
+在带 systemd 的 Debian 或 Ubuntu 上安装，支持 x86_64 和 ARM64。安装器从 [GitHub Releases](https://github.com/uyo8os/aws-panel/releases) 下载最新稳定版并校验二进制，然后初始化数据库、密钥和管理员账号。
 
 ```sh
-git clone https://github.com/uyo8os/aws-panel.git
-cd aws-panel
-cp deploy/.env.example deploy/.env
-# 在 deploy/.env 中设置两组不同的随机数据库密码
-docker compose --env-file deploy/.env -f deploy/compose.yaml up -d postgres redis
-docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm --build migrate
-docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm vault vault init
-docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm app admin init --username admin
-docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --build app
+(
+  set -e
+  installer=$(mktemp)
+  trap 'rm -f -- "$installer"' EXIT
+  curl -fsSL https://github.com/uyo8os/aws-panel/releases/latest/download/aws-panel-deploy.sh -o "$installer"
+  sudo bash "$installer" install
+)
 ```
 
-打开 http://127.0.0.1:8080，用初始化时设置的管理员登录。随后：
+打开 `http://127.0.0.1:8080`，使用 `admin` 和安装时输出的随机密码登录。
 
 1. 在“账号与代理”中按需添加代理，然后点击“添加账号”，填写名称和 Access Key 即可接入；账号 ID 自动推算，保存后立即验证身份。
 2. 在“成员”中添加团队成员，并在账号的“访问权限”中授予 read 或 operate。
 3. 在“概览”中刷新账号池，或在“实例”中同步资源。
 
-云端写入默认关闭：面板可以查询并生成预览，但不会修改 AWS 资源。确认 IAM 权限后，在 `deploy/.env` 中设置 `AWS_PANEL_CLOUD_WRITES_ENABLED=true` 并重启应用。
+在 `/etc/aws-panel/aws-panel.yaml` 中配置 HTTPS 访问和云端写入权限，修改后运行 `sudo systemctl restart aws-panel`。配置和备份说明见[部署与配置](docs/deployment.md)。
 
-也可以直接使用 CI 发布到 GitHub Container Registry 的多架构镜像 `ghcr.io/uyo8os/aws-panel`，见[使用预构建镜像](docs/deployment.md#使用预构建镜像)。不使用容器的安装方式、配置项与反向代理设置见[部署与配置](docs/deployment.md)。
+## 升级与卸载
+
+`upgrade` 会备份数据库和主密钥，再应用目标版本的迁移。传入版本标签可选择指定的稳定版。
+
+```sh
+sudo aws-panel-deploy upgrade
+```
+
+完整卸载会永久删除面板的服务、二进制、配置、日志、数据库、Redis 数据、密钥和本机升级备份。如需保留数据，先把配对备份移到安装目录之外。
+
+```sh
+sudo aws-panel-deploy uninstall --yes
+```
+
+## 发布版本
+
+版本号从 [VERSION](internal/app/buildinfo/VERSION) 嵌入程序。发布新版本时，把该文件改成 `X.Y.Z`，同步更新 [Publish release](.github/workflows/publish-release.yml) 中输入框的默认值 `vX.Y.Z`，再把改动合入默认分支。
+
+- **标签触发**。在包含目标版本的提交上创建并推送标签，例如 `git tag v0.1.0` 和 `git push origin refs/tags/v0.1.0`。
+- **手动触发**。在仓库的 **Actions → Publish release → Run workflow** 中选择分支并填写 **Stable version tag (vX.Y.Z)**。标签缺失时，工作流在测试和构建通过后创建指向所选提交的标签。标签指向不同提交，或已有同名 Release 或草稿时，工作流会报错停止。
+
+工作流运行现有 CI 检查，分别构建并运行 Linux x86_64、ARM64 程序来核对版本，再上传两份归档、安装脚本和 `SHA256SUMS` 并设为 **Latest**。上传中断若留下草稿，处理该草稿后再重试。
+
+仓库需要启用 GitHub Actions，且默认分支已包含工作流才能显示 **Run workflow**。发布使用 GitHub 自动提供的 `GITHUB_TOKEN`，发布任务声明了 `contents: write`，无需添加仓库 Secrets。带标签规则的仓库需允许创建目标标签。如果已有要求使用签名标签的规则，先按规则推送签名标签即可沿用该标签。
 
 ## 文档
 
