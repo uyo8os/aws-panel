@@ -1,8 +1,8 @@
 package contract
 
 import (
-	"github.com/Ember-Moth/aws-panel/internal/catalogue"
-	"github.com/Ember-Moth/aws-panel/internal/instanceip"
+	"github.com/uyo8os/aws-panel/internal/catalogue"
+	"github.com/uyo8os/aws-panel/internal/instanceip"
 	"time"
 )
 

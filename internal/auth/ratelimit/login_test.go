@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth/token"
 	"github.com/redis/go-redis/v9"
+	"github.com/uyo8os/aws-panel/internal/auth/token"
 )
 
 func TestUnavailableRedisFailsClosed(t *testing.T) {

@@ -8,15 +8,15 @@ import (
 	"io"
 	"strings"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth"
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/regions"
-	"github.com/Ember-Moth/aws-panel/internal/module/regions/contract"
-	"github.com/Ember-Moth/aws-panel/internal/transport/http/view"
-	"github.com/Ember-Moth/aws-panel/pkg/httpx"
-	"github.com/Ember-Moth/aws-panel/web"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/google/uuid"
+	"github.com/uyo8os/aws-panel/internal/auth"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
+	"github.com/uyo8os/aws-panel/internal/module/regions"
+	"github.com/uyo8os/aws-panel/internal/module/regions/contract"
+	"github.com/uyo8os/aws-panel/internal/transport/http/view"
+	"github.com/uyo8os/aws-panel/pkg/httpx"
+	"github.com/uyo8os/aws-panel/web"
 )
 
 type Handler struct {

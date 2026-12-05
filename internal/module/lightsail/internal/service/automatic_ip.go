@@ -2,8 +2,8 @@ package service
 
 import (
 	"context"
-	"github.com/Ember-Moth/aws-panel/internal/module/addresses"
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
+	"github.com/uyo8os/aws-panel/internal/module/addresses"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
 	"strings"
 )
 

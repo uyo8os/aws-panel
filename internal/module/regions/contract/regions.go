@@ -1,7 +1,7 @@
 package contract
 
 import (
-	"github.com/Ember-Moth/aws-panel/internal/catalogue"
+	"github.com/uyo8os/aws-panel/internal/catalogue"
 	"time"
 )
 

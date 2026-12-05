@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth"
-	"github.com/Ember-Moth/aws-panel/internal/infra/catalogcache"
-	ac "github.com/Ember-Moth/aws-panel/internal/module/accounts/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/compute"
-	cp "github.com/Ember-Moth/aws-panel/internal/module/compute/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/lightsail"
-	lc "github.com/Ember-Moth/aws-panel/internal/module/lightsail/contract"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+	"github.com/uyo8os/aws-panel/internal/auth"
+	"github.com/uyo8os/aws-panel/internal/infra/catalogcache"
+	ac "github.com/uyo8os/aws-panel/internal/module/accounts/contract"
+	"github.com/uyo8os/aws-panel/internal/module/compute"
+	cp "github.com/uyo8os/aws-panel/internal/module/compute/contract"
+	"github.com/uyo8os/aws-panel/internal/module/lightsail"
+	lc "github.com/uyo8os/aws-panel/internal/module/lightsail/contract"
 )
 
 type cachedLaunchFixture struct {

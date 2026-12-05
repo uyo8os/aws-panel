@@ -1,7 +1,7 @@
 package entity
 
 import (
-	"github.com/Ember-Moth/aws-panel/internal/auth/vault"
+	"github.com/uyo8os/aws-panel/internal/auth/vault"
 	"time"
 )
 

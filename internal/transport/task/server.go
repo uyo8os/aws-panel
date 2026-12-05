@@ -8,10 +8,10 @@ import (
 	"log/slog"
 	"sync/atomic"
 
-	"github.com/Ember-Moth/aws-panel/internal/config"
-	"github.com/Ember-Moth/aws-panel/internal/infra/taskqueue"
-	"github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
 	"github.com/hibiken/asynq"
+	"github.com/uyo8os/aws-panel/internal/config"
+	"github.com/uyo8os/aws-panel/internal/infra/taskqueue"
+	"github.com/uyo8os/aws-panel/internal/module/operations/contract"
 )
 
 type HeartbeatRecorder interface{ RecordHeartbeat(context.Context) error }

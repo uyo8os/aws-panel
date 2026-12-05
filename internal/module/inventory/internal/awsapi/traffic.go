@@ -7,15 +7,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/module/compute"
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/internal/source"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/aws/middleware"
 	"github.com/aws/aws-sdk-go-v2/service/cloudwatch"
 	cwt "github.com/aws/aws-sdk-go-v2/service/cloudwatch/types"
 	"github.com/aws/aws-sdk-go-v2/service/lightsail"
 	lt "github.com/aws/aws-sdk-go-v2/service/lightsail/types"
+	"github.com/uyo8os/aws-panel/internal/module/compute"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/contract"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/internal/source"
 )
 
 // AWS states data transfer allowances in GB; billing treats 1 GB as 2^30 bytes.

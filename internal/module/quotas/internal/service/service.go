@@ -3,17 +3,17 @@ package service
 import (
 	"context"
 	"errors"
-	"github.com/Ember-Moth/aws-panel/internal/catalogue"
-	"github.com/Ember-Moth/aws-panel/internal/infra/catalogcache"
+	"github.com/uyo8os/aws-panel/internal/catalogue"
+	"github.com/uyo8os/aws-panel/internal/infra/catalogcache"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth"
-	"github.com/Ember-Moth/aws-panel/internal/infra/clock"
-	ac "github.com/Ember-Moth/aws-panel/internal/module/accounts/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/quotas/contract"
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/uyo8os/aws-panel/internal/auth"
+	"github.com/uyo8os/aws-panel/internal/infra/clock"
+	ac "github.com/uyo8os/aws-panel/internal/module/accounts/contract"
+	"github.com/uyo8os/aws-panel/internal/module/quotas/contract"
 )
 
 type Access interface {

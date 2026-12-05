@@ -2,8 +2,8 @@ package awsapi
 
 import (
 	"context"
-	"github.com/Ember-Moth/aws-panel/internal/module/dashboard/contract"
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/uyo8os/aws-panel/internal/module/dashboard/contract"
 	"io"
 	"net/http"
 	"strings"

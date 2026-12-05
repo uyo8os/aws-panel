@@ -2,12 +2,12 @@ package service
 
 import (
 	"context"
-	awsnet "github.com/Ember-Moth/aws-panel/internal/infra/aws"
-	"github.com/Ember-Moth/aws-panel/internal/infra/clock"
-	"github.com/Ember-Moth/aws-panel/internal/module/compute/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/compute/internal/source"
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
 	"github.com/aws/aws-sdk-go-v2/aws"
+	awsnet "github.com/uyo8os/aws-panel/internal/infra/aws"
+	"github.com/uyo8os/aws-panel/internal/infra/clock"
+	"github.com/uyo8os/aws-panel/internal/module/compute/contract"
+	"github.com/uyo8os/aws-panel/internal/module/compute/internal/source"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
 	"slices"
 	"time"
 )

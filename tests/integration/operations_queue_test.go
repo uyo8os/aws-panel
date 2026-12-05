@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/infra/taskqueue"
-	"github.com/Ember-Moth/aws-panel/internal/module/operations"
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
-	tasktransport "github.com/Ember-Moth/aws-panel/internal/transport/task"
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
+	"github.com/uyo8os/aws-panel/internal/infra/taskqueue"
+	"github.com/uyo8os/aws-panel/internal/module/operations"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
+	tasktransport "github.com/uyo8os/aws-panel/internal/transport/task"
 )
 
 func TestOperationsRealRedisOutboxAndLostMessages(t *testing.T) {

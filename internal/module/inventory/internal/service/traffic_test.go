@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/entity"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/entity"
 )
 
 func TestCurrentMonthUsesUTCAndBoundsEarlyProjection(t *testing.T) {

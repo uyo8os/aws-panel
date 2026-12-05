@@ -10,9 +10,9 @@ import (
 	"time"
 	"unicode"
 
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/operations/entity"
-	"github.com/Ember-Moth/aws-panel/internal/repository/kernel"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
+	"github.com/uyo8os/aws-panel/internal/module/operations/entity"
+	"github.com/uyo8os/aws-panel/internal/repository/kernel"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )

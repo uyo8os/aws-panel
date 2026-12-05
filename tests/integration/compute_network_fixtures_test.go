@@ -2,7 +2,7 @@ package integration
 
 import (
 	"fmt"
-	cp "github.com/Ember-Moth/aws-panel/internal/module/compute/contract"
+	cp "github.com/uyo8os/aws-panel/internal/module/compute/contract"
 	"net/http"
 	"strings"
 )

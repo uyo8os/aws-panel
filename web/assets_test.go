@@ -1,7 +1,7 @@
 package web
 
 import (
-	dc "github.com/Ember-Moth/aws-panel/internal/module/dashboard/contract"
+	dc "github.com/uyo8os/aws-panel/internal/module/dashboard/contract"
 	"strings"
 	"testing"
 )

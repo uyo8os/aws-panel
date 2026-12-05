@@ -2,8 +2,8 @@ package source
 
 import (
 	"context"
-	"github.com/Ember-Moth/aws-panel/internal/module/addresses/contract"
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/uyo8os/aws-panel/internal/module/addresses/contract"
 	"time"
 )
 

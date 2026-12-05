@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/app/migration/schema"
-	"github.com/Ember-Moth/aws-panel/internal/config"
-	"github.com/Ember-Moth/aws-panel/internal/infra/postgres"
 	"github.com/spf13/cobra"
+	"github.com/uyo8os/aws-panel/internal/app/migration/schema"
+	"github.com/uyo8os/aws-panel/internal/config"
+	"github.com/uyo8os/aws-panel/internal/infra/postgres"
 )
 
 func migrateCommand(path *string) *cobra.Command {

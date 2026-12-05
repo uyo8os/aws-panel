@@ -3,7 +3,7 @@ package instanceinit
 
 import (
 	"errors"
-	"github.com/Ember-Moth/aws-panel/internal/auth/unixpassword"
+	"github.com/uyo8os/aws-panel/internal/auth/unixpassword"
 	"strings"
 )
 

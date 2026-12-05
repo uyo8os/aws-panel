@@ -3,8 +3,8 @@ package bootstrap
 import (
 	"context"
 
-	"github.com/Ember-Moth/aws-panel/internal/app/state"
-	"github.com/Ember-Moth/aws-panel/internal/module/platform/contract"
+	"github.com/uyo8os/aws-panel/internal/app/state"
+	"github.com/uyo8os/aws-panel/internal/module/platform/contract"
 )
 
 type SettingsLoader interface {

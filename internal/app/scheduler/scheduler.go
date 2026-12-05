@@ -5,10 +5,10 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/config"
-	"github.com/Ember-Moth/aws-panel/internal/infra/clock"
-	"github.com/Ember-Moth/aws-panel/internal/infra/taskqueue"
 	"github.com/hibiken/asynq"
+	"github.com/uyo8os/aws-panel/internal/config"
+	"github.com/uyo8os/aws-panel/internal/infra/clock"
+	"github.com/uyo8os/aws-panel/internal/infra/taskqueue"
 )
 
 func New(cfg config.Config, logger *slog.Logger) (*asynq.Scheduler, error) {

@@ -1,8 +1,8 @@
 package report
 
 import (
-	"github.com/Ember-Moth/aws-panel/internal/catalogue"
-	"github.com/Ember-Moth/aws-panel/internal/module/quotas/contract"
+	"github.com/uyo8os/aws-panel/internal/catalogue"
+	"github.com/uyo8os/aws-panel/internal/module/quotas/contract"
 	"math"
 )
 

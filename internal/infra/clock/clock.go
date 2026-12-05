@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/config"
+	"github.com/uyo8os/aws-panel/internal/config"
 )
 
 var (

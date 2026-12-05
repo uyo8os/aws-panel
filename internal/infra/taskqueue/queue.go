@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/Ember-Moth/aws-panel/internal/config"
 	"github.com/hibiken/asynq"
+	"github.com/uyo8os/aws-panel/internal/config"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 )

@@ -8,9 +8,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Ember-Moth/aws-panel/internal/app"
-	"github.com/Ember-Moth/aws-panel/internal/config"
 	"github.com/spf13/cobra"
+	"github.com/uyo8os/aws-panel/internal/app"
+	"github.com/uyo8os/aws-panel/internal/config"
 	"golang.org/x/term"
 )
 

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/infra/taskqueue"
-	"github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
 	"github.com/hibiken/asynq"
+	"github.com/uyo8os/aws-panel/internal/infra/taskqueue"
+	"github.com/uyo8os/aws-panel/internal/module/operations/contract"
 )
 
 type Publisher struct {

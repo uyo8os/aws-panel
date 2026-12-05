@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/Ember-Moth/aws-panel/internal/app"
-	"github.com/Ember-Moth/aws-panel/internal/auth/vault"
-	"github.com/Ember-Moth/aws-panel/internal/config"
 	"github.com/spf13/cobra"
+	"github.com/uyo8os/aws-panel/internal/app"
+	"github.com/uyo8os/aws-panel/internal/auth/vault"
+	"github.com/uyo8os/aws-panel/internal/config"
 )
 
 func vaultCommand(path *string) *cobra.Command {

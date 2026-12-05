@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/contract"
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/contract"
 )
 
 type Request struct{ Kind, Region, AWSAccountID, Partition string }

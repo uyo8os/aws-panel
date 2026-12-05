@@ -3,16 +3,16 @@ package lightsail
 import (
 	"context"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth"
-	"github.com/Ember-Moth/aws-panel/internal/module/addresses"
-	"github.com/Ember-Moth/aws-panel/internal/module/lightsail/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/lightsail/internal/awsapi"
-	"github.com/Ember-Moth/aws-panel/internal/module/lightsail/internal/repo"
-	"github.com/Ember-Moth/aws-panel/internal/module/lightsail/internal/service"
-	"github.com/Ember-Moth/aws-panel/internal/module/lightsail/internal/source"
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
-	"github.com/Ember-Moth/aws-panel/internal/repository"
-	"github.com/Ember-Moth/aws-panel/internal/repository/kernel"
+	"github.com/uyo8os/aws-panel/internal/auth"
+	"github.com/uyo8os/aws-panel/internal/module/addresses"
+	"github.com/uyo8os/aws-panel/internal/module/lightsail/contract"
+	"github.com/uyo8os/aws-panel/internal/module/lightsail/internal/awsapi"
+	"github.com/uyo8os/aws-panel/internal/module/lightsail/internal/repo"
+	"github.com/uyo8os/aws-panel/internal/module/lightsail/internal/service"
+	"github.com/uyo8os/aws-panel/internal/module/lightsail/internal/source"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
+	"github.com/uyo8os/aws-panel/internal/repository"
+	"github.com/uyo8os/aws-panel/internal/repository/kernel"
 )
 
 type Deps = service.Deps

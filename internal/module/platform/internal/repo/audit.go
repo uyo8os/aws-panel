@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/Ember-Moth/aws-panel/internal/repository/kernel"
+	"github.com/uyo8os/aws-panel/internal/repository/kernel"
 )
 
 func (s *Store) AppendAudit(ctx context.Context, event kernel.AuditEntry) error {

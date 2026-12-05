@@ -10,13 +10,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth"
-	"github.com/Ember-Moth/aws-panel/internal/auth/unixpassword"
-	"github.com/Ember-Moth/aws-panel/internal/module/accounts"
-	ac "github.com/Ember-Moth/aws-panel/internal/module/accounts/contract"
-	lc "github.com/Ember-Moth/aws-panel/internal/module/lightsail/contract"
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
 	"github.com/google/uuid"
+	"github.com/uyo8os/aws-panel/internal/auth"
+	"github.com/uyo8os/aws-panel/internal/auth/unixpassword"
+	"github.com/uyo8os/aws-panel/internal/module/accounts"
+	ac "github.com/uyo8os/aws-panel/internal/module/accounts/contract"
+	lc "github.com/uyo8os/aws-panel/internal/module/lightsail/contract"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
 )
 
 func launchTestBinding(target lc.Target, account string) ac.LaunchBinding {

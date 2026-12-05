@@ -3,8 +3,8 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/Ember-Moth/aws-panel/internal/app/buildinfo"
 	"github.com/spf13/cobra"
+	"github.com/uyo8os/aws-panel/internal/app/buildinfo"
 )
 
 func versionCommand() *cobra.Command {

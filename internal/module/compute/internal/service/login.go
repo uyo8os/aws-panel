@@ -7,9 +7,9 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth/unixpassword"
-	ac "github.com/Ember-Moth/aws-panel/internal/module/accounts/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/compute/contract"
+	"github.com/uyo8os/aws-panel/internal/auth/unixpassword"
+	ac "github.com/uyo8os/aws-panel/internal/module/accounts/contract"
+	"github.com/uyo8os/aws-panel/internal/module/compute/contract"
 )
 
 type LaunchSecrets interface {

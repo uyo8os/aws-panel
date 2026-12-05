@@ -2,10 +2,10 @@
 package bootstrap
 
 import (
-	"github.com/Ember-Moth/aws-panel/internal/instanceinit"
+	"github.com/uyo8os/aws-panel/internal/instanceinit"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth/unixpassword"
-	"github.com/Ember-Moth/aws-panel/internal/module/lightsail/contract"
+	"github.com/uyo8os/aws-panel/internal/auth/unixpassword"
+	"github.com/uyo8os/aws-panel/internal/module/lightsail/contract"
 )
 
 func Supported(blueprint string) bool {

@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/module/accounts"
-	ac "github.com/Ember-Moth/aws-panel/internal/module/accounts/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/operations"
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
+	"github.com/uyo8os/aws-panel/internal/module/accounts"
+	ac "github.com/uyo8os/aws-panel/internal/module/accounts/contract"
+	"github.com/uyo8os/aws-panel/internal/module/operations"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
 )
 
 type jobConnections struct{ accounts accounts.Service }

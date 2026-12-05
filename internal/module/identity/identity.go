@@ -4,12 +4,12 @@ import (
 	"context"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth"
-	"github.com/Ember-Moth/aws-panel/internal/module/identity/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/identity/internal/member"
-	"github.com/Ember-Moth/aws-panel/internal/module/identity/internal/repo"
-	"github.com/Ember-Moth/aws-panel/internal/repository"
-	"github.com/Ember-Moth/aws-panel/internal/repository/kernel"
+	"github.com/uyo8os/aws-panel/internal/auth"
+	"github.com/uyo8os/aws-panel/internal/module/identity/contract"
+	"github.com/uyo8os/aws-panel/internal/module/identity/internal/member"
+	"github.com/uyo8os/aws-panel/internal/module/identity/internal/repo"
+	"github.com/uyo8os/aws-panel/internal/repository"
+	"github.com/uyo8os/aws-panel/internal/repository/kernel"
 )
 
 type Service interface {

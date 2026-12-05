@@ -5,11 +5,11 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/Ember-Moth/aws-panel/internal/module/accounts/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/accounts/entity"
-	"github.com/Ember-Moth/aws-panel/internal/repository"
-	"github.com/Ember-Moth/aws-panel/internal/repository/kernel"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/uyo8os/aws-panel/internal/module/accounts/contract"
+	"github.com/uyo8os/aws-panel/internal/module/accounts/entity"
+	"github.com/uyo8os/aws-panel/internal/repository"
+	"github.com/uyo8os/aws-panel/internal/repository/kernel"
 	"gorm.io/gorm"
 )
 

@@ -4,16 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/Ember-Moth/aws-panel/internal/catalogue"
-	"github.com/Ember-Moth/aws-panel/internal/infra/catalogcache"
+	"github.com/uyo8os/aws-panel/internal/catalogue"
+	"github.com/uyo8os/aws-panel/internal/infra/catalogcache"
 	"strconv"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth"
-	ac "github.com/Ember-Moth/aws-panel/internal/module/accounts/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/addresses/contract"
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/uyo8os/aws-panel/internal/auth"
+	ac "github.com/uyo8os/aws-panel/internal/module/accounts/contract"
+	"github.com/uyo8os/aws-panel/internal/module/addresses/contract"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
 )
 
 type Access interface {

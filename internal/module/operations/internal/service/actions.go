@@ -10,11 +10,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth"
-	"github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/operations/entity"
-	"github.com/Ember-Moth/aws-panel/internal/repository"
 	"github.com/google/uuid"
+	"github.com/uyo8os/aws-panel/internal/auth"
+	"github.com/uyo8os/aws-panel/internal/module/operations/contract"
+	"github.com/uyo8os/aws-panel/internal/module/operations/entity"
+	"github.com/uyo8os/aws-panel/internal/repository"
 )
 
 var submissionKey = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)

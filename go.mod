@@ -1,4 +1,4 @@
-module github.com/Ember-Moth/aws-panel
+module github.com/uyo8os/aws-panel
 
 go 1.27.3
 

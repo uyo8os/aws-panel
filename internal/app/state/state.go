@@ -3,7 +3,7 @@ package state
 import (
 	"sync/atomic"
 
-	"github.com/Ember-Moth/aws-panel/internal/module/platform/contract"
+	"github.com/uyo8os/aws-panel/internal/module/platform/contract"
 )
 
 // Runtime publishes immutable settings after bootstrap has loaded the database.

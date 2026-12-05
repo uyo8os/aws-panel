@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/entity"
-	"github.com/Ember-Moth/aws-panel/internal/repository/kernel"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/contract"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/entity"
+	"github.com/uyo8os/aws-panel/internal/repository/kernel"
 	"gorm.io/gorm/clause"
 )
 

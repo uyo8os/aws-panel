@@ -6,12 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/entity"
-	"github.com/Ember-Moth/aws-panel/internal/repository"
-	"github.com/Ember-Moth/aws-panel/internal/repository/kernel"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/contract"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/entity"
+	"github.com/uyo8os/aws-panel/internal/repository"
+	"github.com/uyo8os/aws-panel/internal/repository/kernel"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )

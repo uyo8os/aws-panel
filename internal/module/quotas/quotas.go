@@ -2,9 +2,9 @@ package quotas
 
 import (
 	"context"
-	"github.com/Ember-Moth/aws-panel/internal/module/quotas/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/quotas/internal/awsapi"
-	"github.com/Ember-Moth/aws-panel/internal/module/quotas/internal/service"
+	"github.com/uyo8os/aws-panel/internal/module/quotas/contract"
+	"github.com/uyo8os/aws-panel/internal/module/quotas/internal/awsapi"
+	"github.com/uyo8os/aws-panel/internal/module/quotas/internal/service"
 )
 
 type Deps = service.Deps

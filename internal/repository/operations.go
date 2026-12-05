@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/module/operations/entity"
-	"github.com/Ember-Moth/aws-panel/internal/repository/kernel"
+	"github.com/uyo8os/aws-panel/internal/module/operations/entity"
+	"github.com/uyo8os/aws-panel/internal/repository/kernel"
 )
 
 type OperationsStore interface {

@@ -6,10 +6,10 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/config"
-	"github.com/Ember-Moth/aws-panel/internal/infra/clock"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/uyo8os/aws-panel/internal/config"
+	"github.com/uyo8os/aws-panel/internal/infra/clock"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"

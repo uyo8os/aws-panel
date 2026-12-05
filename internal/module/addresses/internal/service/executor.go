@@ -6,11 +6,11 @@ import (
 	"errors"
 	"time"
 
-	awsnet "github.com/Ember-Moth/aws-panel/internal/infra/aws"
-	ac "github.com/Ember-Moth/aws-panel/internal/module/accounts/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/addresses/contract"
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
 	"github.com/aws/aws-sdk-go-v2/aws"
+	awsnet "github.com/uyo8os/aws-panel/internal/infra/aws"
+	ac "github.com/uyo8os/aws-panel/internal/module/accounts/contract"
+	"github.com/uyo8os/aws-panel/internal/module/addresses/contract"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
 )
 
 type effectProof struct {

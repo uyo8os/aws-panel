@@ -6,12 +6,12 @@ import (
 	"errors"
 	"regexp"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth"
-	"github.com/Ember-Moth/aws-panel/internal/auth/unixpassword"
-	"github.com/Ember-Moth/aws-panel/internal/auth/vault"
-	"github.com/Ember-Moth/aws-panel/internal/module/accounts/contract"
-	"github.com/Ember-Moth/aws-panel/internal/repository"
 	"github.com/google/uuid"
+	"github.com/uyo8os/aws-panel/internal/auth"
+	"github.com/uyo8os/aws-panel/internal/auth/unixpassword"
+	"github.com/uyo8os/aws-panel/internal/auth/vault"
+	"github.com/uyo8os/aws-panel/internal/module/accounts/contract"
+	"github.com/uyo8os/aws-panel/internal/repository"
 )
 
 type launchPayload struct {

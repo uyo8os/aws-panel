@@ -3,11 +3,11 @@ package integration
 import (
 	"context"
 	"encoding/json"
-	"github.com/Ember-Moth/aws-panel/internal/auth"
-	cp "github.com/Ember-Moth/aws-panel/internal/module/compute/contract"
-	lc "github.com/Ember-Moth/aws-panel/internal/module/lightsail/contract"
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
 	"github.com/google/uuid"
+	"github.com/uyo8os/aws-panel/internal/auth"
+	cp "github.com/uyo8os/aws-panel/internal/module/compute/contract"
+	lc "github.com/uyo8os/aws-panel/internal/module/lightsail/contract"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
 	"testing"
 )
 

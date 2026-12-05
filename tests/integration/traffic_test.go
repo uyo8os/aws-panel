@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	iv "github.com/Ember-Moth/aws-panel/internal/module/inventory/contract"
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
 	"github.com/aws/smithy-go/encoding/cbor"
+	iv "github.com/uyo8os/aws-panel/internal/module/inventory/contract"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
 )
 
 const gib = int64(1) << 30

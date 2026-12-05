@@ -5,10 +5,10 @@ import (
 	"math"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/infra/clock"
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/entity"
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/internal/scope"
+	"github.com/uyo8os/aws-panel/internal/infra/clock"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/contract"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/entity"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/internal/scope"
 )
 
 // billingMonth returns the UTC calendar month AWS bills data transfer by.

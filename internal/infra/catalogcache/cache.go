@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/catalogue"
 	"github.com/redis/go-redis/v9"
+	"github.com/uyo8os/aws-panel/internal/catalogue"
 )
 
 type Policy struct{ Fresh, Retain time.Duration }

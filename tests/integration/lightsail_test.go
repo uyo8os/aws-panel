@@ -8,12 +8,12 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Ember-Moth/aws-panel/internal/auth"
-	lc "github.com/Ember-Moth/aws-panel/internal/module/lightsail/contract"
-	le "github.com/Ember-Moth/aws-panel/internal/module/lightsail/entity"
-	oc "github.com/Ember-Moth/aws-panel/internal/module/operations/contract"
-	"github.com/Ember-Moth/aws-panel/internal/repository"
 	"github.com/google/uuid"
+	"github.com/uyo8os/aws-panel/internal/auth"
+	lc "github.com/uyo8os/aws-panel/internal/module/lightsail/contract"
+	le "github.com/uyo8os/aws-panel/internal/module/lightsail/entity"
+	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
+	"github.com/uyo8os/aws-panel/internal/repository"
 )
 
 func (h *launchHarness) tick(t *testing.T, id string) {

@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
-	"github.com/Ember-Moth/aws-panel/internal/app/migration/schema"
-	"github.com/Ember-Moth/aws-panel/internal/config"
-	"github.com/Ember-Moth/aws-panel/internal/infra/postgres"
-	"github.com/Ember-Moth/aws-panel/internal/module/accounts"
-	"github.com/Ember-Moth/aws-panel/internal/module/platform"
-	"github.com/Ember-Moth/aws-panel/internal/repository/kernel"
+	"github.com/uyo8os/aws-panel/internal/app/migration/schema"
+	"github.com/uyo8os/aws-panel/internal/config"
+	"github.com/uyo8os/aws-panel/internal/infra/postgres"
+	"github.com/uyo8os/aws-panel/internal/module/accounts"
+	"github.com/uyo8os/aws-panel/internal/module/platform"
+	"github.com/uyo8os/aws-panel/internal/repository/kernel"
 	"time"
 )
 

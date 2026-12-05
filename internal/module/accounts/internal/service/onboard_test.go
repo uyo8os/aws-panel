@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/module/accounts/contract"
+	"github.com/uyo8os/aws-panel/internal/module/accounts/contract"
 )
 
 func TestAccountFromAccessKey(t *testing.T) {

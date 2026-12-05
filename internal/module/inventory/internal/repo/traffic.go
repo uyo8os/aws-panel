@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/inventory/entity"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/contract"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/entity"
 	"gorm.io/gorm"
 )
 

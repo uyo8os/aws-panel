@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/module/lightsail/contract"
-	"github.com/Ember-Moth/aws-panel/internal/module/lightsail/entity"
-	"github.com/Ember-Moth/aws-panel/internal/repository/kernel"
+	"github.com/uyo8os/aws-panel/internal/module/lightsail/contract"
+	"github.com/uyo8os/aws-panel/internal/module/lightsail/entity"
+	"github.com/uyo8os/aws-panel/internal/repository/kernel"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )

@@ -7,8 +7,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/Ember-Moth/aws-panel/internal/infra/clock"
 	"github.com/spf13/cobra"
+	"github.com/uyo8os/aws-panel/internal/infra/clock"
 )
 
 func Execute() int {

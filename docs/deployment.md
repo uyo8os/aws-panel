@@ -6,7 +6,11 @@ AWS Panel 是一个 Go 二进制，在同一进程中运行 HTTP 服务、任务
 
 推荐使用 `deploy/compose.yaml`，它包含应用、迁移工具、主密钥工具、PostgreSQL 和 Redis。
 
+使用 ZIP 下载时，解压后进入项目目录，从 `cp` 开始执行。[下载源码 ZIP](https://github.com/uyo8os/aws-panel/archive/refs/heads/main.zip)
+
 ```sh
+git clone https://github.com/uyo8os/aws-panel.git
+cd aws-panel
 cp deploy/.env.example deploy/.env
 # 在 deploy/.env 中设置两组不同的随机数据库密码
 docker compose --env-file deploy/.env -f deploy/compose.yaml up -d postgres redis
@@ -48,7 +52,7 @@ CI 在检查全部通过后，把多架构镜像（`linux/amd64`、`linux/arm64`
 
 ```sh
 # deploy/.env
-AWS_PANEL_IMAGE=ghcr.io/ember-moth/aws-panel:main
+AWS_PANEL_IMAGE=ghcr.io/uyo8os/aws-panel:main
 ```
 
 ```sh
@@ -64,7 +68,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml up -d app
 
 ## 二进制部署
 
-需要 Go（版本见 `go.mod`）、PostgreSQL 和 Redis。数据库与角色需事先创建，迁移只管理已有数据库中的表。
+需要 Go（版本见 `go.mod`）、PostgreSQL 和 Redis。数据库与角色需事先创建，迁移只管理已有数据库中的表。在[获取源码](#docker-compose-部署)后，进入项目目录执行以下命令。
 
 ```sh
 cp etc/aws-panel.example.yaml etc/aws-panel.yaml
@@ -134,7 +138,7 @@ TLS 在反向代理终止时，代理需保留 `Host`、设置 `X-Forwarded-Prot
 ## 升级
 
 1. 记录当前镜像版本、schema 和活动任务；停止应用，按[运维](operations.md#离线备份)完成配对备份。
-2. 把 `AWS_PANEL_IMAGE` 改为目标版本并拉取（自行构建则带 `--build`），用目标版本执行 `migrate up`，再运行 `migrate status` 与 `vault status`。
+2. 使用预构建镜像时，把 `AWS_PANEL_IMAGE` 设置为 `ghcr.io/uyo8os/aws-panel:<目标标签>`，然后[拉取镜像](#使用预构建镜像)。自行构建时，从 [uyo8os/aws-panel](https://github.com/uyo8os/aws-panel) 获取目标版本，运行迁移服务时加上 `--build`。用目标版本执行 `migrate up`，再运行 `migrate status` 与 `vault status`。
 3. 启动新应用，检查健康状态、登录和任务中心。
 
 只提供向上迁移。不要仅回退镜像后强行启动旧二进制；需要回退时恢复升级前的数据库和主密钥。

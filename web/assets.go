@@ -4,14 +4,14 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
-	dc "github.com/Ember-Moth/aws-panel/internal/module/dashboard/contract"
-	idc "github.com/Ember-Moth/aws-panel/internal/module/inventory/contract"
+	dc "github.com/uyo8os/aws-panel/internal/module/dashboard/contract"
+	idc "github.com/uyo8os/aws-panel/internal/module/inventory/contract"
 	"html/template"
 	"io/fs"
 	"strconv"
 	"time"
 
-	"github.com/Ember-Moth/aws-panel/internal/infra/clock"
+	"github.com/uyo8os/aws-panel/internal/infra/clock"
 )
 
 //go:embed templates/*.html static
