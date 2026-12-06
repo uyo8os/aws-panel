@@ -78,7 +78,7 @@ sudo aws-panel-deploy uninstall --yes
 
 版本号从 [VERSION](internal/app/buildinfo/VERSION) 嵌入程序。发布新版本时，把该文件改成 `X.Y.Z`，同步更新 [Publish release](.github/workflows/publish-release.yml) 中输入框的默认值 `vX.Y.Z`，再把改动合入默认分支。
 
-- **标签触发**。在包含目标版本的提交上创建并推送标签，例如 `git tag v0.1.3` 和 `git push origin refs/tags/v0.1.3`。
+- **标签触发**。在包含目标版本的提交上创建并推送标签，例如 `git tag v0.1.4` 和 `git push origin refs/tags/v0.1.4`。
 - **手动触发**。在仓库的 **Actions → Publish release → Run workflow** 中选择分支并填写 **Stable version tag (vX.Y.Z)**。标签缺失时，工作流在测试和构建通过后创建指向所选提交的标签。标签指向不同提交，或已有同名 Release 或草稿时，工作流会报错停止。
 
 发布工作流在 x86_64 构建作业内运行 Go 单元测试。两个架构都运行构建出的程序来核对版本，全部通过后上传归档、安装脚本和 `SHA256SUMS`，并设为 **Latest**。上传中断若留下草稿，处理该草稿后再重试。

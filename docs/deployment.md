@@ -42,7 +42,7 @@ AWS Panel 是一个 Go 二进制，在同一进程中运行 HTTP 服务、任务
 
 ```sh
 sudo aws-panel-deploy upgrade        # 最新稳定版
-# sudo aws-panel-deploy upgrade v0.1.3  # 指定版本
+# sudo aws-panel-deploy upgrade v0.1.4  # 指定版本
 sudo aws-panel-deploy uninstall --yes  # 永久删除该实例与数据
 ```
 
