@@ -2,9 +2,12 @@ package http
 
 import (
 	"net/url"
+	"strings"
 	"testing"
 
+	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/uyo8os/aws-panel/internal/module/inventory/contract"
+	"github.com/uyo8os/aws-panel/web"
 )
 
 func TestLightsailInstanceActions(t *testing.T) {
@@ -37,5 +40,34 @@ func TestLightsailInstanceActions(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestScheduleProtectionFormDefaultsAndReadsThresholdPerScope(t *testing.T) {
+	renderer, err := web.NewRenderer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := contract.RefreshTarget{Kind: contract.LightsailTraffic}
+	defaults, err := renderer.Render("inventory-traffic-protection", target)
+	if err != nil || !strings.Contains(string(defaults), `data-traffic-stop-off >`) || !strings.Contains(string(defaults), `value="90" disabled`) {
+		t.Fatalf("new rule must default to off: %s, %v", defaults, err)
+	}
+	target.StopAtPercent = 83
+	configured, err := renderer.Render("inventory-traffic-protection", target)
+	if err != nil || !strings.Contains(string(configured), `data-traffic-stop-toggle checked`) || !strings.Contains(string(configured), `value="83" required`) {
+		t.Fatalf("saved rule must preserve its percentage: %s, %v", configured, err)
+	}
+	data := url.Values{
+		"connection_id": {"first", "second"}, "kind": {contract.LightsailTraffic, contract.EC2Traffic},
+		"region": {"ap-northeast-1", "us-east-1"}, "stop_at_percent": {"90", "0"},
+	}
+	c := app.NewContext(0)
+	c.Request.Header.SetMethod("POST")
+	c.Request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	c.Request.SetBodyString(data.Encode())
+	targets, err := targetsFromForm(c)
+	if err != nil || len(targets) != 2 || targets[0].StopAtPercent != 90 || targets[1].StopAtPercent != 0 || targets[0].Region != "ap-northeast-1" {
+		t.Fatalf("incorrect form scope thresholds: %+v, %v", targets, err)
 	}
 }

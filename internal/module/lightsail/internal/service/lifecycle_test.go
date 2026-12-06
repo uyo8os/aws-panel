@@ -9,6 +9,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/uyo8os/aws-panel/internal/auth"
+	ic "github.com/uyo8os/aws-panel/internal/module/inventory/contract"
 	"github.com/uyo8os/aws-panel/internal/module/lightsail/contract"
 	"github.com/uyo8os/aws-panel/internal/module/lightsail/internal/source"
 	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
@@ -173,4 +174,59 @@ func TestLifecycleReplacedInstanceAndUncertainReboot(t *testing.T) {
 			t.Fatalf("ambiguous reboot was repeated: %+v, sends: %v", got, cloud.requests)
 		}
 	})
+}
+
+func TestAutomaticStopRechecksTheRuleWithoutBlockingReconciliation(t *testing.T) {
+	manual, cloud, call := lifecycleTestPlan(t, contract.StopInstance, "running", "StopInstance")
+	var spec lifecycleSpec
+	if err := json.Unmarshal(call.Input, &spec); err != nil {
+		t.Fatal(err)
+	}
+	rule := ic.TrafficProtection{
+		Schedule:   ic.ScheduleRef{ID: "c3d2cf44-3990-49fe-93f6-e579a805e495", Version: 2},
+		SyncStepID: "a1ad76d2-fb46-41ad-9738-403634bde8a3", Month: time.Now().UTC().Format("2006-01"), Percent: 90,
+	}
+	raw, _ := json.Marshal(lifecycleInput{LifecycleRequest: spec.Target, Protection: &rule})
+	if _, err := manual.Validate(raw); err == nil {
+		t.Fatal("manual lifecycle entry point accepted an automatic rule")
+	}
+	active := true
+	checks := 0
+	deps := manual.deps
+	deps.CheckTrafficStop = func(_ context.Context, actor int64, _ oc.Binding, got ic.TrafficProtection, arn string) error {
+		if actor != 1 || got != rule || arn != spec.Target.ARN {
+			t.Fatalf("wrong automatic stop authorization: %d, %+v, %s", actor, got, arn)
+		}
+		checks++
+		if !active {
+			return ic.ErrProtectionInactive
+		}
+		return nil
+	}
+	executor := NewTrafficStopExecutor(deps)
+	valid, err := executor.Validate(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := auth.WithPrincipal(t.Context(), auth.Principal{ID: 1, Role: "admin"}, "")
+	items, err := executor.Plan(ctx, valid, []oc.Target{call.Target})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call.ActorID = 1
+	call.Input = items[0].Steps[0].Input
+	active = false
+	if result := executor.Execute(ctx, call); result.Code != ic.ErrProtectionInactive.Code || result.State != oc.Cancelled || len(cloud.requests) != 0 {
+		t.Fatalf("inactive protection must suppress the AWS request: %+v, %v", result, cloud.requests)
+	}
+	active = true
+	if result := executor.Execute(ctx, call); result.State != oc.Waiting || len(cloud.requests) != 1 || cloud.requests[0] != contract.StopInstance {
+		t.Fatalf("active rule should issue one stop: %+v, %v", result, cloud.requests)
+	}
+	active = false
+	checksBeforeReconcile := checks
+	cloud.instance.State = "stopped"
+	if result := executor.Reconcile(ctx, call); result.State != oc.Succeeded || checks != checksBeforeReconcile || len(cloud.requests) != 1 {
+		t.Fatalf("accepted stop must reconcile without issuing a new write: %+v, %v", result, cloud.requests)
+	}
 }

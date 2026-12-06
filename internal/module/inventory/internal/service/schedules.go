@@ -84,7 +84,7 @@ func (s *Service) Schedule(ctx context.Context, actorID int64, id string) (contr
 func (s *Service) validateTargets(ctx context.Context, actorID int64, targets []contract.RefreshTarget) error {
 	seen := map[string]bool{}
 	for _, target := range targets {
-		snapshot, err := s.deps.Accounts.Inspect(ctx, actorID, target.ConnectionID, target.Region, false)
+		snapshot, err := s.deps.Accounts.Inspect(ctx, actorID, target.ConnectionID, target.Region, target.StopAtPercent > 0)
 		if err != nil {
 			return translate(err)
 		}
@@ -219,7 +219,14 @@ func (s *Service) Tick(ctx context.Context) error {
 			code = "INVALID_INPUT"
 		} else {
 			key := fmt.Sprintf("inventory-%s-%d-%d", row.ID, row.Version, row.NextRunAt.UnixMicro())
-			job, err := s.Refresh(work, row.ActorID, contract.RefreshRequest{Targets: input.Targets, IdempotencyKey: key}, auth.RequestMeta{RequestID: "inventory-schedule-" + row.ID})
+			var schedule *contract.ScheduleRef
+			for _, target := range input.Targets {
+				if target.StopAtPercent > 0 {
+					schedule = &contract.ScheduleRef{ID: row.ID, Version: row.Version}
+					break
+				}
+			}
+			job, err := s.refresh(work, row.ActorID, contract.RefreshRequest{Targets: input.Targets, IdempotencyKey: key}, auth.RequestMeta{RequestID: "inventory-schedule-" + row.ID}, schedule)
 			if err == nil {
 				jobID = &job.ID
 			} else {

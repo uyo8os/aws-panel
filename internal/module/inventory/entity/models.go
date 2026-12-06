@@ -91,6 +91,11 @@ type TrafficDay struct {
 	BytesIn, BytesOut int64
 }
 
+type TrafficProtectionTotal struct {
+	ARN, Name                         string
+	BytesIn, BytesOut, AllowanceBytes int64
+}
+
 // TrafficPool sums one Lightsail allowance pool for the current UTC month.
 type TrafficPool struct {
 	AccountID, Region, BundleID string

@@ -41,6 +41,7 @@
 ## 只读：实例流量
 
 - Lightsail 实例流量：`lightsail:GetInstances`、`lightsail:GetBundles`、`lightsail:GetInstanceMetricData`。
+- Lightsail 流量防超额关机还需要 `lightsail:GetInstance`、`lightsail:GetOperation`、`lightsail:StopInstance`，并使用有账号操作权限的定时同步创建者身份。
 - EC2 实例流量：`ec2:DescribeInstances`、`cloudwatch:GetMetricData`。CloudWatch 的 `GetMetricData` 按请求的指标数计费，每次同步每个实例 2 个指标。
 
 缺少这些权限只会让对应的流量同步失败，不影响实例快照。

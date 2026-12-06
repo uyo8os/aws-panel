@@ -5,6 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -14,6 +16,7 @@ import (
 	"github.com/uyo8os/aws-panel/internal/auth"
 	awsnet "github.com/uyo8os/aws-panel/internal/infra/aws"
 	"github.com/uyo8os/aws-panel/internal/module/addresses"
+	ic "github.com/uyo8os/aws-panel/internal/module/inventory/contract"
 	"github.com/uyo8os/aws-panel/internal/module/lightsail/contract"
 	"github.com/uyo8os/aws-panel/internal/module/lightsail/internal/source"
 	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
@@ -25,25 +28,38 @@ const LifecycleOperation = "lightsail.lifecycle"
 var instanceName = regexp.MustCompile(`^\w[\w-]*\w$`)
 
 type LifecycleExecutorDeps struct {
-	Clients Clients
-	Cloud   source.LifecycleCloud
-	Effects repository.EffectStore
+	Clients          Clients
+	Cloud            source.LifecycleCloud
+	Effects          repository.EffectStore
+	CheckTrafficStop func(context.Context, int64, oc.Binding, ic.TrafficProtection, string) error
 }
 
-type LifecycleExecutor struct{ deps LifecycleExecutorDeps }
+type LifecycleExecutor struct {
+	deps        LifecycleExecutorDeps
+	trafficStop bool
+}
 
 func NewLifecycleExecutor(deps LifecycleExecutorDeps) *LifecycleExecutor {
 	return &LifecycleExecutor{deps: deps}
 }
 
-func (*LifecycleExecutor) Definition() oc.Definition {
-	return oc.Definition{ID: LifecycleOperation, Version: 1, InputVersion: 1, Title: "Lightsail 实例操作", WritesCloud: true, MaxAttempts: 60, Deadline: 20 * time.Minute, CallTimeout: 30 * time.Second}
+func NewTrafficStopExecutor(deps LifecycleExecutorDeps) *LifecycleExecutor {
+	return &LifecycleExecutor{deps: deps, trafficStop: true}
+}
+
+func (e *LifecycleExecutor) Definition() oc.Definition {
+	d := oc.Definition{ID: LifecycleOperation, Version: 1, InputVersion: 1, Title: "Lightsail 实例操作", WritesCloud: true, MaxAttempts: 60, Deadline: 20 * time.Minute, CallTimeout: 30 * time.Second}
+	if e.trafficStop {
+		d.ID, d.Title = TrafficStopOperation, "Lightsail 防超额关机"
+	}
+	return d
 }
 
 type lifecycleSpec struct {
-	Target    contract.LifecycleRequest `json:"target"`
-	State     string                    `json:"state"`
-	CreatedAt time.Time                 `json:"created_at"`
+	Target     contract.LifecycleRequest `json:"target"`
+	State      string                    `json:"state"`
+	CreatedAt  time.Time                 `json:"created_at"`
+	Protection *ic.TrafficProtection     `json:"traffic_protection,omitempty"`
 }
 
 func normalizeLifecycle(req contract.LifecycleRequest) (contract.LifecycleRequest, error) {
@@ -59,16 +75,17 @@ func normalizeLifecycle(req contract.LifecycleRequest) (contract.LifecycleReques
 	return req, nil
 }
 
-func (*LifecycleExecutor) Validate(raw json.RawMessage) (json.RawMessage, error) {
-	var req contract.LifecycleRequest
-	if json.Unmarshal(raw, &req) != nil {
+func (e *LifecycleExecutor) Validate(raw json.RawMessage) (json.RawMessage, error) {
+	var input lifecycleInput
+	if json.Unmarshal(raw, &input) != nil || !e.validProtection(input.Action, input.Protection) {
 		return nil, contract.ErrLifecycleInput
 	}
-	req, err := normalizeLifecycle(req)
+	req, err := normalizeLifecycle(input.LifecycleRequest)
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(req)
+	input.LifecycleRequest = req
+	return json.Marshal(input)
 }
 
 func matchesLifecycleBinding(req contract.LifecycleRequest, b oc.Binding) bool {
@@ -77,13 +94,19 @@ func matchesLifecycleBinding(req contract.LifecycleRequest, b oc.Binding) bool {
 }
 
 func (e *LifecycleExecutor) Plan(ctx context.Context, raw json.RawMessage, targets []oc.Target) ([]oc.ItemPlan, error) {
-	var req contract.LifecycleRequest
-	if len(targets) != 1 || json.Unmarshal(raw, &req) != nil || !matchesLifecycleBinding(req, targets[0].Binding) {
+	var input lifecycleInput
+	if len(targets) != 1 || json.Unmarshal(raw, &input) != nil || !e.validProtection(input.Action, input.Protection) || !matchesLifecycleBinding(input.LifecycleRequest, targets[0].Binding) {
 		return nil, contract.ErrLifecycleInput
 	}
+	req := input.LifecycleRequest
 	actor, ok := auth.Current(ctx)
 	if !ok {
 		return nil, oc.ErrForbidden
+	}
+	if input.Protection != nil {
+		if err := e.checkProtection(ctx, actor.ID, targets[0].Binding, *input.Protection, req.ARN); err != nil {
+			return nil, err
+		}
 	}
 	cfg, err := e.deps.Clients.ConfigFor(ctx, actor.ID, req.ConnectionID, req.Region, false)
 	if err != nil {
@@ -109,8 +132,12 @@ func (e *LifecycleExecutor) Plan(ctx context.Context, raw json.RawMessage, targe
 	if len(target.Label) > 160 {
 		target.Label = target.Label[:157] + "..."
 	}
-	spec := lifecycleSpec{Target: req, State: current.State, CreatedAt: current.CreatedAt}
-	step := oc.StepPlan{Kind: string(req.Action), Label: req.Action.Label(), Input: json.RawMessage(encode(spec)), WritesCloud: true}
+	spec := lifecycleSpec{Target: req, State: current.State, CreatedAt: current.CreatedAt, Protection: input.Protection}
+	label := req.Action.Label()
+	if input.Protection != nil {
+		label = fmt.Sprintf("流量达到 %d%% 后关机", input.Protection.Percent)
+	}
+	step := oc.StepPlan{Kind: string(req.Action), Label: label, Input: json.RawMessage(encode(spec)), WritesCloud: true}
 	return []oc.ItemPlan{{Target: target, Steps: []oc.StepPlan{step}}}, nil
 }
 
@@ -203,7 +230,7 @@ func (e *LifecycleExecutor) Reconcile(ctx context.Context, c oc.Call) oc.Result 
 
 func (e *LifecycleExecutor) run(ctx context.Context, c oc.Call, reconcile bool) oc.Result {
 	spec, err := parseLifecycleCall(c)
-	if err != nil {
+	if err != nil || !e.validProtection(spec.Target.Action, spec.Protection) {
 		return oc.Result{State: oc.Attention, Code: "INVALID_STORED_INPUT"}
 	}
 	row, err := e.deps.Effects.Effect(ctx, c.StepID)
@@ -229,13 +256,22 @@ func (e *LifecycleExecutor) run(ctx context.Context, c oc.Call, reconcile bool) 
 }
 
 func (e *LifecycleExecutor) dispatch(ctx context.Context, c oc.Call, spec lifecycleSpec) oc.Result {
+	if spec.Protection != nil && c.Check != nil {
+		check := c.Check
+		c.Check = func(ctx context.Context) error {
+			if err := check(ctx); err != nil {
+				return err
+			}
+			return e.checkProtection(ctx, c.ActorID, c.Target.Binding, *spec.Protection, spec.Target.ARN)
+		}
+	}
 	cfg, err := configForCall(ctx, e.deps.Clients, c, true)
 	if err != nil {
-		return noSend(err)
+		return lifecycleBeforeWrite(spec, err)
 	}
 	instance, err := e.deps.Cloud.Instance(ctx, cfg, spec.Target.Name)
 	if err != nil {
-		return noSend(err)
+		return lifecycleBeforeWrite(spec, err)
 	}
 	if instance != nil && !spec.matches(instance) {
 		return noSend(contract.ErrInstanceChanged)
@@ -256,12 +292,24 @@ func (e *LifecycleExecutor) dispatch(ctx context.Context, c oc.Call, spec lifecy
 	if row.State != "prepared" && row.State != "rejected" {
 		return lifecycleWaiting(spec, row.RequestID)
 	}
+	if spec.Protection != nil {
+		if err := c.Check(ctx); err != nil {
+			return lifecycleBeforeWrite(spec, err)
+		}
+	}
 	row, err = e.deps.Effects.DispatchEffect(ctx, c.StepID, lifecycleLease(c))
 	if err != nil {
 		return observeFailure(err)
 	}
 	result, err := e.deps.Cloud.Manage(ctx, cfg, spec.Target.Action, spec.Target.Name)
 	if err != nil {
+		if errors.Is(err, ic.ErrProtectionInactive) {
+			row.State, row.Code = "rejected", ic.ErrProtectionInactive.Code
+			if err := e.deps.Effects.RecordEffect(ctx, row, lifecycleLease(c)); err != nil {
+				return observeFailure(err)
+			}
+			return lifecycleBeforeWrite(spec, err)
+		}
 		failure := awsnet.ClassifyError(err)
 		row.RequestID = failure.RequestID
 		switch failure.Code {

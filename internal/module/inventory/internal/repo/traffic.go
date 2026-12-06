@@ -45,6 +45,26 @@ func (s *Store) CompleteTraffic(ctx context.Context, ticket entity.Ticket, value
 	})
 }
 
+// TrafficProtectionTotals requires current observations and sums all retained days
+// of the billing month. AWS can stop returning days that still count toward usage.
+func (s *Store) TrafficProtectionTotals(ctx context.Context, run entity.Run, account, region, monthStart, arn string) ([]entity.TrafficProtectionTotal, error) {
+	var rows []entity.TrafficProtectionTotal
+	err := s.db.WithContext(ctx).Raw(`WITH fresh AS (
+ SELECT t.scope_id, t.resource_id, min(t.name) AS name, min(t.allowance_bytes) AS allowance_bytes
+ FROM instance_traffic t JOIN inventory_scopes s ON s.id=t.scope_id
+ WHERE t.scope_id=? AND t.generation=? AND s.generation=t.generation AND s.status='ready'
+   AND s.kind=? AND s.account_id=? AND s.region=?
+   AND t.day>=?::date AND t.day<(?::date+interval '1 month') AND (?='' OR t.resource_id=?)
+ GROUP BY t.scope_id,t.resource_id
+ HAVING min(t.allowance_bytes)>0 AND min(t.allowance_bytes)=max(t.allowance_bytes) AND min(t.name)=max(t.name))
+ SELECT fresh.resource_id AS arn, fresh.name, fresh.allowance_bytes, sum(t.bytes_in) AS bytes_in, sum(t.bytes_out) AS bytes_out
+ FROM fresh JOIN instance_traffic t ON t.scope_id=fresh.scope_id AND t.resource_id=fresh.resource_id
+ WHERE t.day>=?::date AND t.day<(?::date+interval '1 month')
+ GROUP BY fresh.resource_id,fresh.name,fresh.allowance_bytes
+ ORDER BY fresh.resource_id`, run.ScopeID, run.Generation, contract.LightsailTraffic, account, region, monthStart, monthStart, arn, arn, monthStart, monthStart).Scan(&rows).Error
+	return rows, convert(err)
+}
+
 // TrafficTotals sums the given instances from the previous month onwards; month
 // and previous are the first UTC days of the current and previous month.
 func (s *Store) TrafficTotals(ctx context.Context, accounts, resources []string, month, previous string) ([]entity.TrafficTotal, error) {

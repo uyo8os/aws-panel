@@ -27,9 +27,11 @@ type Clients interface {
 	ConfigForBound(context.Context, int64, string, string, bool, string, func(context.Context) error) (aws.Config, error)
 }
 type Deps struct {
-	Store   repository.InventoryStore
-	Clients Clients
-	Cloud   source.Cloud
+	Store              repository.InventoryStore
+	Clients            Clients
+	Cloud              source.Cloud
+	CloudWritesEnabled bool
+	EnqueueTrafficStop func(context.Context, int64, oc.Binding, contract.TrafficProtection, string, string) (bool, error)
 }
 type Executor struct{ deps Deps }
 
@@ -53,12 +55,18 @@ func (*Executor) Validate(raw json.RawMessage) (json.RawMessage, error) {
 		return nil, err
 	}
 	input.Targets = normalized
+	if err := scope.CheckSchedule(input.Targets, input.Schedule); err != nil {
+		return nil, err
+	}
 	return json.Marshal(input)
 }
 func (*Executor) Plan(ctx context.Context, raw json.RawMessage, targets []oc.Target) ([]oc.ItemPlan, error) {
 	var input contract.RefreshInput
 	if json.Unmarshal(raw, &input) != nil || len(input.Targets) != len(targets) {
 		return nil, contract.ErrInvalid
+	}
+	if err := scope.CheckSchedule(input.Targets, input.Schedule); err != nil {
+		return nil, err
 	}
 	byKey := map[string]oc.Target{}
 	for _, target := range targets {
@@ -89,13 +97,24 @@ func (*Executor) Plan(ctx context.Context, raw json.RawMessage, targets []oc.Tar
 		if scope.Traffic(request.Kind) {
 			label = "读取实例网络指标并更新日流量"
 		}
-		items = append(items, oc.ItemPlan{Target: target, Steps: []oc.StepPlan{{Kind: "fetch", Label: label, Input: body}}})
+		steps := []oc.StepPlan{{Kind: "fetch", Label: label, Input: body}}
+		if request.StopAtPercent > 0 {
+			protection, _ := json.Marshal(contract.TrafficProtection{Schedule: *input.Schedule, Percent: request.StopAtPercent})
+			steps = append(steps, oc.StepPlan{Kind: protectTrafficStep, Label: "检查流量并提交防超额关机任务", Input: protection})
+		}
+		items = append(items, oc.ItemPlan{Target: target, Steps: steps})
 	}
 	return items, nil
 }
 func (e *Executor) Execute(ctx context.Context, call oc.Call) oc.Result {
 	if err := call.Check(ctx); err != nil {
 		return failed(err)
+	}
+	if call.Kind == protectTrafficStep {
+		return e.protectTraffic(ctx, call)
+	}
+	if call.Kind != "fetch" {
+		return failed(contract.ErrInvalid)
 	}
 	var request contract.RefreshTarget
 	if json.Unmarshal(call.Input, &request) != nil {
@@ -156,6 +175,11 @@ func (e *Executor) Execute(ctx context.Context, call oc.Call) oc.Result {
 func (e *Executor) Reconcile(ctx context.Context, call oc.Call) oc.Result {
 	if err := call.Check(ctx); err != nil {
 		return failed(err)
+	}
+	if call.Kind == protectTrafficStep {
+		// Child submissions use keys derived from the sync and instance. Retry
+		// in execute mode so the parent cancellation check still applies.
+		return oc.Result{State: oc.Retry, Code: "TRAFFIC_PROTECTION_RECHECK", After: time.Second, ConfirmedAbsent: true}
 	}
 	row, err := e.deps.Store.CompletedRun(ctx, call.StepID, call.Target.Binding.Fingerprint)
 	if err != nil {

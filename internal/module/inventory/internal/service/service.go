@@ -340,17 +340,20 @@ func (s *Service) Resource(ctx context.Context, actorID int64, id string) (contr
 
 var keyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
 
-func (s *Service) prepare(ctx context.Context, actorID int64, targets []contract.RefreshTarget) (oc.Plan, error) {
-	input := contract.RefreshInput{Targets: targets}
+func (s *Service) prepare(ctx context.Context, actorID int64, input contract.RefreshInput) (oc.Plan, error) {
 	raw, _ := json.Marshal(input)
-	planned := make([]oc.Target, 0, len(targets))
-	for _, target := range targets {
+	planned := make([]oc.Target, 0, len(input.Targets))
+	for _, target := range input.Targets {
 		planned = append(planned, oc.Target{Key: scope.InputKey(target), Label: scope.Label(target.Kind), Binding: oc.Binding{ConnectionID: target.ConnectionID, Region: target.Region}})
 	}
 	plan, err := s.deps.Jobs.Prepare(ctx, actorID, oc.PlanRequest{Operation: scope.Operation, InputVersion: 1, Input: raw, Targets: planned})
 	return plan, translate(err)
 }
 func (s *Service) Refresh(ctx context.Context, actorID int64, req contract.RefreshRequest, meta auth.RequestMeta) (oc.Job, error) {
+	return s.refresh(ctx, actorID, req, meta, nil)
+}
+
+func (s *Service) refresh(ctx context.Context, actorID int64, req contract.RefreshRequest, meta auth.RequestMeta, schedule *contract.ScheduleRef) (oc.Job, error) {
 	if !keyPattern.MatchString(req.IdempotencyKey) {
 		return oc.Job{}, contract.ErrInvalid
 	}
@@ -358,7 +361,11 @@ func (s *Service) Refresh(ctx context.Context, actorID int64, req contract.Refre
 	if err != nil {
 		return oc.Job{}, err
 	}
-	raw, _ := json.Marshal(contract.RefreshInput{Targets: targets})
+	if err := scope.CheckSchedule(targets, schedule); err != nil {
+		return oc.Job{}, err
+	}
+	input := contract.RefreshInput{Targets: targets, Schedule: schedule}
+	raw, _ := json.Marshal(input)
 	existing, err := s.deps.Jobs.Submission(ctx, actorID, scope.Operation, req.IdempotencyKey, 1, raw)
 	if err == nil {
 		return existing, nil
@@ -366,14 +373,14 @@ func (s *Service) Refresh(ctx context.Context, actorID int64, req contract.Refre
 	if !errors.Is(err, oc.ErrNotFound) {
 		return oc.Job{}, translate(err)
 	}
-	plan, err := s.prepare(ctx, actorID, targets)
+	plan, err := s.prepare(ctx, actorID, input)
 	if err != nil {
 		return oc.Job{}, err
 	}
 	scopes := make([]entity.Scope, 0, len(plan.Items))
 	for _, item := range plan.Items {
 		var request contract.RefreshTarget
-		if len(item.Steps) != 1 || json.Unmarshal(item.Steps[0].Input, &request) != nil {
+		if len(item.Steps) == 0 || item.Steps[0].Kind != "fetch" || json.Unmarshal(item.Steps[0].Input, &request) != nil {
 			return oc.Job{}, contract.ErrUnavailable
 		}
 		scopes = append(scopes, entity.Scope{AccountID: item.Target.Binding.AccountID, Kind: request.Kind, Region: scope.Region(request.Kind, request.Region)})

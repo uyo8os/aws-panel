@@ -20,13 +20,16 @@ type RefreshTarget struct {
 	ConnectionID string `json:"connection_id"`
 	Kind         string `json:"kind"`
 	Region       string `json:"region,omitempty"`
+	// StopAtPercent enables automatic shutdown for a scheduled Lightsail traffic scope. Zero disables it.
+	StopAtPercent int `json:"stop_at_percent,omitempty" minimum:"0" maximum:"100"`
 }
 type RefreshRequest struct {
 	Targets        []RefreshTarget `json:"targets"`
 	IdempotencyKey string          `json:"idempotency_key"`
 }
 type RefreshInput struct {
-	Targets []RefreshTarget `json:"targets"`
+	Targets  []RefreshTarget `json:"targets"`
+	Schedule *ScheduleRef    `json:"schedule,omitempty"`
 }
 type ConnectionChoice struct {
 	ID     string `json:"id"`

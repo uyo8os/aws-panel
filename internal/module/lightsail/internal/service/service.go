@@ -32,6 +32,7 @@ type Jobs interface {
 	Prepare(context.Context, int64, oc.PlanRequest) (oc.Plan, error)
 	Plan(context.Context, int64, string) (oc.Plan, error)
 	Submit(context.Context, int64, oc.SubmitRequest, auth.RequestMeta) (oc.Job, error)
+	Submission(context.Context, int64, string, string, int, json.RawMessage) (oc.Job, error)
 }
 type Deps struct {
 	Cache         *catalogcache.Cache

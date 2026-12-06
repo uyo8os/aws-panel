@@ -488,14 +488,24 @@ func (h *Handler) RefreshForm(ctx context.Context, c *app.RequestContext) {
 }
 func targetsFromForm(c *app.RequestContext) ([]contract.RefreshTarget, error) {
 	ids, kinds, regions := c.PostArgs().PeekAll("connection_id"), c.PostArgs().PeekAll("kind"), c.PostArgs().PeekAll("region")
-	if len(ids) == 0 || len(ids) > 50 || len(kinds) != len(ids) || len(regions) != len(ids) {
+	percentages := c.PostArgs().PeekAll("stop_at_percent")
+	if len(ids) == 0 || len(ids) > 50 || len(kinds) != len(ids) || len(regions) != len(ids) || (len(percentages) != 0 && len(percentages) != len(ids)) {
 		return nil, contract.ErrInvalid
 	}
 	targets := make([]contract.RefreshTarget, 0, len(ids))
+	var parseErr error
 	for i, id := range ids {
-		targets = append(targets, contract.RefreshTarget{ConnectionID: string(id), Kind: string(kinds[i]), Region: string(regions[i])})
+		target := contract.RefreshTarget{ConnectionID: string(id), Kind: string(kinds[i]), Region: string(regions[i])}
+		if len(percentages) > 0 {
+			percent, err := strconv.Atoi(string(percentages[i]))
+			if err != nil {
+				parseErr = &contract.Error{Code: contract.ErrInvalid.Code, Message: "请填写 1 到 100 的整数百分比"}
+			}
+			target.StopAtPercent = percent
+		}
+		targets = append(targets, target)
 	}
-	return targets, nil
+	return targets, parseErr
 }
 
 // Refresh submits a typed, read-only inventory job.

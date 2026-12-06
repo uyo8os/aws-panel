@@ -73,6 +73,9 @@ func Normalize(input []contract.RefreshTarget) ([]contract.RefreshTarget, error)
 		if err != nil || !KindOK(target.Kind) {
 			return nil, contract.ErrInvalid
 		}
+		if target.StopAtPercent < 0 || target.StopAtPercent > 100 || (target.StopAtPercent > 0 && target.Kind != contract.LightsailTraffic) {
+			return nil, &contract.Error{Code: contract.ErrInvalid.Code, Message: "防超额关机只适用于 Lightsail 实例流量，请填写 1 到 100 的整数百分比"}
+		}
 		target.ConnectionID = id.String()
 		if !Regional(target.Kind) {
 			if target.Region != "" && target.Region != "global" && target.Region != "us-east-1" {

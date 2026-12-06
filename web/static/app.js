@@ -94,12 +94,26 @@ function configureInventoryTargets(root = document) {
       const kind = row.querySelector('[name="kind"]').value;
       const region = row.querySelector('[name="region"]');
       const regional = !["account_region","lightsail_region"].includes(kind);
-      if (row.dataset.previousKind && !["account_region","lightsail_region"].includes(row.dataset.previousKind) && !regional) row.dataset.instanceRegion = region.value;
+      const previousKind = row.dataset.previousKind;
+      const previousRegional = !["account_region","lightsail_region"].includes(previousKind);
+      if (previousKind && previousRegional && !regional) row.dataset.instanceRegion = region.value;
       if (!regional) region.value = "us-east-1";
-      else if (row.dataset.previousKind && row.dataset.previousKind !== kind) region.value = row.dataset.instanceRegion || "us-east-1";
+      else if (previousKind && !previousRegional) region.value = row.dataset.instanceRegion || "us-east-1";
       region.readOnly = !regional;
       row.dataset.previousKind = kind;
       row.querySelector("[data-inventory-remove]").disabled = rows.length <= 1;
+      const protection = row.querySelector("[data-traffic-protection]");
+      if (protection) {
+        const allowed = kind === "lightsail_traffic";
+        const toggle = protection.querySelector("[data-traffic-stop-toggle]");
+        const percent = protection.querySelector("[data-traffic-stop-percent]");
+        if (!allowed) toggle.checked = false;
+        protection.hidden = !allowed;
+        protection.querySelector("[data-traffic-stop-amount]").hidden = !toggle.checked;
+        percent.disabled = !toggle.checked;
+        percent.required = toggle.checked;
+        row.querySelector("[data-traffic-stop-off]").disabled = toggle.checked;
+      }
     });
     const add = container.closest("form")?.querySelector("[data-inventory-add]");
     if (add) add.disabled = rows.length >= 50;
@@ -113,6 +127,11 @@ document.addEventListener("click", (event) => {
     const rows = container.querySelectorAll("[data-inventory-target-row]");
     if (!rows.length || rows.length >= 50) return;
     const row = rows[rows.length - 1].cloneNode(true);
+    const stopToggle = row.querySelector("[data-traffic-stop-toggle]");
+    if (stopToggle) {
+      stopToggle.checked = false;
+      row.querySelector("[data-traffic-stop-percent]").value = "90";
+    }
     container.append(row);
     configureInventoryTargets();
     row.querySelector("select").focus();

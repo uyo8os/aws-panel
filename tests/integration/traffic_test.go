@@ -11,6 +11,7 @@ import (
 
 	"github.com/aws/smithy-go/encoding/cbor"
 	iv "github.com/uyo8os/aws-panel/internal/module/inventory/contract"
+	ie "github.com/uyo8os/aws-panel/internal/module/inventory/entity"
 	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
 )
 
@@ -135,6 +136,24 @@ func TestLightsailTrafficAccumulatesDailyRowsAndAllowancePools(t *testing.T) {
 	scopes, err := h.service.Scopes(ctx, h.op.admin, iv.Filter{Page: 1, Kind: iv.LightsailTraffic})
 	if err != nil || len(scopes.Items) != 1 || scopes.Items[0].Status != "ready" || scopes.Items[0].ResourceCount != 2 {
 		t.Fatal("traffic scope status not recorded", err, scopes.Items)
+	}
+	var run ie.Run
+	if err := h.db.QueryRow("SELECT scope_id,generation FROM inventory_runs WHERE job_id=$1 AND status='complete'", job.ID).Scan(&run.ScopeID, &run.Generation); err != nil {
+		t.Fatal(err)
+	}
+	totals, err := h.store.TrafficProtectionTotals(ctx, run, h.accountA.ID, "us-east-1", current.Format(time.DateOnly), "")
+	if err != nil || len(totals) != 2 {
+		t.Fatalf("protection needs the current sync's two instances: %v, %v", totals, err)
+	}
+	for _, total := range totals {
+		if total.BytesIn != 4*gib || total.BytesOut != 12*gib || total.AllowanceBytes != 1024*gib {
+			t.Fatalf("wrong per-instance allowance or UTC-month usage: %+v", total)
+		}
+	}
+	staleRun := run
+	staleRun.Generation--
+	if totals, err := h.store.TrafficProtectionTotals(ctx, staleRun, h.accountA.ID, "us-east-1", current.Format(time.DateOnly), ""); err != nil || len(totals) != 0 {
+		t.Fatalf("superseded sync should never authorize a stop: %v, %v", totals, err)
 	}
 }
 

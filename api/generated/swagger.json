@@ -6832,6 +6832,12 @@
                 },
                 "region": {
                     "type": "string"
+                },
+                "stop_at_percent": {
+                    "description": "StopAtPercent enables automatic shutdown for a scheduled Lightsail traffic scope. Zero disables it.",
+                    "type": "integer",
+                    "maximum": 100,
+                    "minimum": 0
                 }
             }
         },

@@ -24,6 +24,7 @@ import (
 	"github.com/uyo8os/aws-panel/internal/module/compute"
 	"github.com/uyo8os/aws-panel/internal/module/dashboard"
 	"github.com/uyo8os/aws-panel/internal/module/inventory"
+	ic "github.com/uyo8os/aws-panel/internal/module/inventory/contract"
 	"github.com/uyo8os/aws-panel/internal/module/lightsail"
 	"github.com/uyo8os/aws-panel/internal/module/operations"
 	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
@@ -91,15 +92,20 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	dashboardStore := dashboard.NewRepository(kernel.Connection{DB: db}, operations.NewExecutionGuard)
 	lightsailStore := lightsail.NewRepository(kernel.Connection{DB: db}, operations.NewExecutionGuard)
 	effects := operations.NewEffectStore(kernel.Connection{DB: db})
+	var lightsailService lightsail.Service
+	enqueueTrafficStop := func(ctx context.Context, actor int64, binding oc.Binding, rule ic.TrafficProtection, arn, name string) (bool, error) {
+		return lightsailService.EnqueueTrafficStop(ctx, actor, binding, rule, arn, name)
+	}
 	operationService, err := operations.New(operations.Deps{
 		Store: operationStore, Access: identityService, Connections: jobConnections{accounts: accountService}, Publisher: task.Publisher{Client: client}, CloudWritesEnabled: cfg.Cloud.WritesEnabled,
 		Executors: []oc.Executor{
 			operations.NewDiagnostic(operationStore),
 			dashboard.NewExecutor(dashboard.ExecutorDeps{Clients: accountService, Store: dashboardStore}),
-			inventory.NewExecutor(inventory.ExecutorDeps{Store: inventoryStore, Clients: accountService}),
+			inventory.NewExecutor(inventory.ExecutorDeps{Store: inventoryStore, Clients: accountService, CloudWritesEnabled: cfg.Cloud.WritesEnabled, EnqueueTrafficStop: enqueueTrafficStop}),
 			regions.NewExecutor(regions.ExecutorDeps{Clients: accountService}),
 			lightsail.NewExecutor(lightsail.ExecutorDeps{Store: lightsailStore, Clients: accountService, LaunchSecrets: accountService, Effects: effects}),
 			lightsail.NewLifecycleExecutor(lightsail.LifecycleExecutorDeps{Clients: accountService, Effects: effects}),
+			lightsail.NewTrafficStopExecutor(lightsail.LifecycleExecutorDeps{Clients: accountService, Effects: effects, CheckTrafficStop: inventory.TrafficStopGuard(inventoryStore)}),
 			addresses.NewExecutor(addresses.ExecutorDeps{Clients: accountService, Effects: effects}),
 			compute.NewExecutor(compute.ExecutorDeps{Clients: accountService, LaunchSecrets: accountService, Effects: effects}),
 		},
@@ -112,7 +118,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	directoryCache := catalogcache.New(ctx, redisClient)
 	defer directoryCache.Close()
 	regionService := regions.New(regions.Deps{Cache: directoryCache, Accounts: accountService, Access: identityService, Jobs: operationService, WritesEnabled: cfg.Cloud.WritesEnabled})
-	lightsailService := lightsail.New(lightsail.Deps{Cache: directoryCache, Accounts: accountService, Access: identityService, Jobs: operationService, WritesEnabled: cfg.Cloud.WritesEnabled})
+	lightsailService = lightsail.New(lightsail.Deps{Cache: directoryCache, Accounts: accountService, Access: identityService, Jobs: operationService, WritesEnabled: cfg.Cloud.WritesEnabled})
 	addressService := addresses.New(addresses.Deps{Cache: directoryCache, Accounts: accountService, Access: identityService, Jobs: operationService, WritesEnabled: cfg.Cloud.WritesEnabled})
 	computeService := compute.New(compute.Deps{Cache: directoryCache, Effects: effects, Accounts: accountService, Access: identityService, Jobs: operationService, WritesEnabled: cfg.Cloud.WritesEnabled})
 	quotaService := quotas.New(quotas.Deps{Cache: directoryCache, Accounts: accountService, Access: identityService})

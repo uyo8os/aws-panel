@@ -5,6 +5,7 @@ import (
 
 	"github.com/uyo8os/aws-panel/internal/auth"
 	"github.com/uyo8os/aws-panel/internal/module/addresses"
+	ic "github.com/uyo8os/aws-panel/internal/module/inventory/contract"
 	"github.com/uyo8os/aws-panel/internal/module/lightsail/contract"
 	"github.com/uyo8os/aws-panel/internal/module/lightsail/internal/awsapi"
 	"github.com/uyo8os/aws-panel/internal/module/lightsail/internal/repo"
@@ -34,6 +35,7 @@ type Service interface {
 	PrepareLifecycle(context.Context, int64, contract.LifecycleRequest) (contract.LifecyclePreview, error)
 	LifecyclePlan(context.Context, int64, string) (contract.LifecyclePreview, error)
 	SubmitLifecycle(context.Context, int64, string, string, auth.RequestMeta) (oc.Job, error)
+	EnqueueTrafficStop(context.Context, int64, oc.Binding, ic.TrafficProtection, string, string) (bool, error)
 }
 
 func New(deps Deps) Service {
@@ -57,6 +59,13 @@ func NewLifecycleExecutor(deps LifecycleExecutorDeps) oc.Executor {
 		deps.Cloud = awsapi.Cloud{}
 	}
 	return service.NewLifecycleExecutor(deps)
+}
+
+func NewTrafficStopExecutor(deps LifecycleExecutorDeps) oc.Executor {
+	if deps.Cloud == nil {
+		deps.Cloud = awsapi.Cloud{}
+	}
+	return service.NewTrafficStopExecutor(deps)
 }
 
 func NewCloud() Cloud { return awsapi.Cloud{} }

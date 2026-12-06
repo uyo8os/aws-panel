@@ -4,10 +4,12 @@ import (
 	"context"
 
 	"github.com/uyo8os/aws-panel/internal/auth"
+	"github.com/uyo8os/aws-panel/internal/infra/clock"
 	"github.com/uyo8os/aws-panel/internal/module/inventory/contract"
 	"github.com/uyo8os/aws-panel/internal/module/inventory/internal/awsapi"
 	"github.com/uyo8os/aws-panel/internal/module/inventory/internal/executor"
 	"github.com/uyo8os/aws-panel/internal/module/inventory/internal/repo"
+	"github.com/uyo8os/aws-panel/internal/module/inventory/internal/scope"
 	"github.com/uyo8os/aws-panel/internal/module/inventory/internal/service"
 	"github.com/uyo8os/aws-panel/internal/module/inventory/internal/source"
 	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
@@ -44,6 +46,24 @@ func NewExecutor(deps ExecutorDeps) oc.Executor {
 	return executor.New(deps)
 }
 func NewCloud() Cloud { return awsapi.Cloud{} }
+
+func TrafficStopGuard(store repository.InventoryStore) func(context.Context, int64, oc.Binding, contract.TrafficProtection, string) error {
+	return func(ctx context.Context, actorID int64, binding oc.Binding, rule contract.TrafficProtection, arn string) error {
+		run, err := scope.ProtectionRun(ctx, store, actorID, binding, rule, clock.Now())
+		if err != nil {
+			return err
+		}
+		rows, err := store.TrafficProtectionTotals(ctx, run, binding.AccountID, binding.Region, rule.Month+"-01", arn)
+		if err != nil {
+			return err
+		}
+		if len(rows) != 1 || !scope.ThresholdReached(rows[0], rule.Percent) {
+			return contract.ErrProtectionInactive
+		}
+		return nil
+	}
+}
+
 func NewRepository(connection kernel.Connection, audit kernel.AuditFactory, guard kernel.ExecutionGuardFactory) repository.InventoryStore {
 	return repo.New(connection, audit, guard)
 }

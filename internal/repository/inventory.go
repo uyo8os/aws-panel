@@ -21,6 +21,7 @@ type InventoryStore interface {
 	CompleteRefresh(context.Context, entity.Ticket, []entity.Snapshot, int, string) error
 	FailRefresh(context.Context, entity.Ticket, string) error
 	CompleteTraffic(context.Context, entity.Ticket, []entity.Traffic, int, string) error
+	TrafficProtectionTotals(ctx context.Context, run entity.Run, account, region, monthStart, arn string) ([]entity.TrafficProtectionTotal, error)
 	TrafficTotals(ctx context.Context, accounts, resources []string, month, previous string) ([]entity.TrafficTotal, error)
 	TrafficDaily(ctx context.Context, accounts []string, resource, from string) ([]entity.TrafficDay, error)
 	TrafficPools(ctx context.Context, accounts []string, region, month string) ([]entity.TrafficPool, error)
