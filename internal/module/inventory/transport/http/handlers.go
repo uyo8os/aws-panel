@@ -15,6 +15,7 @@ import (
 	"github.com/uyo8os/aws-panel/internal/auth"
 	"github.com/uyo8os/aws-panel/internal/module/inventory"
 	"github.com/uyo8os/aws-panel/internal/module/inventory/contract"
+	lsc "github.com/uyo8os/aws-panel/internal/module/lightsail/contract"
 	oc "github.com/uyo8os/aws-panel/internal/module/operations/contract"
 	"github.com/uyo8os/aws-panel/internal/transport/http/view"
 	"github.com/uyo8os/aws-panel/pkg/httpx"
@@ -77,13 +78,15 @@ type listView struct {
 	SelectURL  map[string]string
 	SelectedID string
 	Selected   *contract.ResourceDetail
+	CSRF       string
 	Actions    []actionLink
 	Danger     []actionLink
 }
 
-// actionLink opens an existing preview-first workflow for the selected instance.
+// actionLink opens a form or creates a preview for the selected instance.
 type actionLink struct {
 	Label, URL string
+	Post       bool
 }
 type scopesView struct {
 	List           contract.ScopeList
@@ -222,6 +225,19 @@ func instanceActions(r contract.Resource, connection string) (actions, danger []
 			danger = append(danger, op("终止实例…", "terminate"))
 		}
 	case contract.LightsailInstance:
+		for _, action := range []lsc.LifecycleAction{lsc.StartInstance, lsc.StopInstance, lsc.RebootInstance, lsc.TerminateInstance} {
+			if !action.Allowed(r.State) || r.ResourceID == "" || r.Name == "" {
+				continue
+			}
+			query := url.Values{"connection_id": {connection}, "region": {r.Region}, "instance_name": {r.Name}, "instance_arn": {r.ResourceID}, "action": {string(action)}}
+			link := actionLink{Label: action.Label(), URL: "/lightsail/instance-plans?" + query.Encode(), Post: true}
+			if action == lsc.TerminateInstance {
+				link.Label += "…"
+				danger = append(danger, link)
+			} else {
+				actions = append(actions, link)
+			}
+		}
 		if r.Details.Instance != nil && r.Details.Instance.IPType != "ipv6" {
 			actions = append(actions, actionLink{Label: "更换 IP", URL: "/lightsail/instances/" + url.PathEscape(r.Name) + "/ip?" + scope.Encode()})
 		}
@@ -295,7 +311,7 @@ func (h *Handler) Resources(ctx context.Context, c *app.RequestContext) {
 		h.fail(ctx, c, err)
 		return
 	}
-	model := listView{List: result, Options: options, Filter: f, Scopes: map[string]contract.Scope{}, Previous: pageURL("/resources", f, result.Previous), Next: pageURL("/resources", f, result.Next)}
+	model := listView{List: result, Options: options, Filter: f, Scopes: map[string]contract.Scope{}, CSRF: auth.CSRF(ctx), Previous: pageURL("/resources", f, result.Previous), Next: pageURL("/resources", f, result.Next)}
 	principal, _ := auth.Current(ctx)
 	model.CanOperate = principal.Role == "admin" || principal.Role == "operator"
 	model.Lightsail = string(c.Path()) == "/lightsail"

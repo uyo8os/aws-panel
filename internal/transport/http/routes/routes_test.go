@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -18,6 +19,9 @@ import (
 	dc "github.com/uyo8os/aws-panel/internal/module/dashboard/contract"
 	"github.com/uyo8os/aws-panel/internal/module/identity"
 	identitycontract "github.com/uyo8os/aws-panel/internal/module/identity/contract"
+	"github.com/uyo8os/aws-panel/internal/module/lightsail"
+	lightsailcontract "github.com/uyo8os/aws-panel/internal/module/lightsail/contract"
+	operationscontract "github.com/uyo8os/aws-panel/internal/module/operations/contract"
 	"github.com/uyo8os/aws-panel/internal/module/platform/contract"
 	"github.com/uyo8os/aws-panel/internal/transport/http/security"
 	"github.com/uyo8os/aws-panel/web"
@@ -51,6 +55,27 @@ func (s *platformStub) Status(context.Context) (*contract.SystemStatus, error) {
 type identityStub struct {
 	identity.Service
 	raw, role string
+}
+
+type lightsailLifecycleStub struct {
+	lightsail.Service
+	preview    lightsailcontract.LifecyclePreview
+	prepared   lightsailcontract.LifecycleRequest
+	submission string
+}
+
+func (s *lightsailLifecycleStub) PrepareLifecycle(_ context.Context, _ int64, req lightsailcontract.LifecycleRequest) (lightsailcontract.LifecyclePreview, error) {
+	s.prepared = req
+	return s.preview, nil
+}
+
+func (s *lightsailLifecycleStub) LifecyclePlan(context.Context, int64, string) (lightsailcontract.LifecyclePreview, error) {
+	return s.preview, nil
+}
+
+func (s *lightsailLifecycleStub) SubmitLifecycle(_ context.Context, _ int64, _, key string, _ auth.RequestMeta) (operationscontract.Job, error) {
+	s.submission = key
+	return operationscontract.Job{ID: "test-job"}, nil
 }
 
 func (s *identityStub) Authenticate(_ context.Context, raw string) (identitycontract.Session, error) {
@@ -220,6 +245,42 @@ func TestViewerCannotManageMembersOrReadAudit(t *testing.T) {
 	response := ut.PerformRequest(h.Engine, "GET", deps.Policy.Origin+"/", nil, authenticatedHeaders(deps, stub)...)
 	if response.Code != 200 || strings.Contains(response.Body.String(), `href="/members"`) {
 		t.Fatal("viewer dashboard must omit member administration")
+	}
+}
+
+func TestLightsailLifecyclePreviewAndSubmission(t *testing.T) {
+	deps, identity := testDependencies(t, false)
+	target := lightsailcontract.LifecycleRequest{ConnectionID: "test-connection", Region: "ap-northeast-1", Name: "Debian-1", ARN: "arn:aws:lightsail:ap-northeast-1:123456789012:Instance/example", Action: lightsailcontract.TerminateInstance}
+	service := &lightsailLifecycleStub{preview: lightsailcontract.LifecyclePreview{ID: "test-plan", Target: target, AWSAccountID: "123456789012", State: "running", ExpiresAt: time.Now().Add(time.Minute), CanSubmit: true}}
+	deps.Lightsail = service
+	h := server.New()
+	Register(h, deps)
+	const plansPath = "/lightsail/instance-plans"
+	query := url.Values{"connection_id": {target.ConnectionID}, "region": {target.Region}, "instance_name": {target.Name}, "instance_arn": {target.ARN}, "action": {string(target.Action)}}
+	prepareURL := deps.Policy.Origin + plansPath + "?" + query.Encode()
+	withoutCSRF := ut.PerformRequest(h.Engine, "POST", prepareURL, nil, ut.Header{Key: "Cookie", Value: deps.Policy.SessionCookie + "=" + identity.raw})
+	if withoutCSRF.Code != 403 || service.prepared.Name != "" {
+		t.Fatalf("missing CSRF token allowed a plan request: %d", withoutCSRF.Code)
+	}
+	response := ut.PerformRequest(h.Engine, "POST", prepareURL, nil, authenticatedHeaders(deps, identity)...)
+	if response.Code != 303 || response.Header().Get("Location") != plansPath+"/test-plan" || service.prepared != target || service.submission != "" {
+		t.Fatalf("instance action must prepare the selected target first: %d", response.Code)
+	}
+	previewURL := deps.Policy.Origin + plansPath + "/test-plan"
+	response = ut.PerformRequest(h.Engine, "GET", previewURL, nil, authenticatedHeaders(deps, identity)...)
+	for _, want := range []string{"Lightsail 实例操作预览", "Debian-1", "终止会永久删除此实例", "确认终止实例"} {
+		if response.Code != 200 || !strings.Contains(response.Body.String(), want) {
+			t.Errorf("preview missing %q (status %d)", want, response.Code)
+		}
+	}
+	response = ut.PerformRequest(h.Engine, "POST", previewURL+"/submit", nil, authenticatedHeaders(deps, identity)...)
+	if response.Code != 303 || response.Header().Get("Location") != "/jobs/test-job" || service.submission != "test-plan" {
+		t.Fatalf("confirmation did not submit the expected plan: %d", response.Code)
+	}
+	service.preview.CanSubmit = false
+	response = ut.PerformRequest(h.Engine, "GET", previewURL, nil, authenticatedHeaders(deps, identity)...)
+	if response.Code != 200 || !strings.Contains(response.Body.String(), "disabled>确认终止实例") {
+		t.Fatalf("preview mode must disable the confirmation button: %d", response.Code)
 	}
 }
 

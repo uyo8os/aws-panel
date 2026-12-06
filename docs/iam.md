@@ -49,7 +49,7 @@
 
 `account:ListRegions`、`account:GetRegionOptStatus`、`account:EnableRegion`。
 
-## Lightsail 创建与静态 IP
+## Lightsail 创建、实例操作与静态 IP
 
 ```json
 {
@@ -77,6 +77,10 @@
         "lightsail:DetachStaticIp",
         "lightsail:ReleaseStaticIp",
         "lightsail:CreateInstances",
+        "lightsail:StartInstance",
+        "lightsail:StopInstance",
+        "lightsail:RebootInstance",
+        "lightsail:DeleteInstance",
         "lightsail:TagResource"
       ],
       "Resource": "*"
@@ -90,7 +94,7 @@
 }
 ```
 
-创建时携带归属标签，因此需要 `lightsail:TagResource`。若 IAM 使用标签条件，需允许 `aws-panel:` 前缀的标签。动作映射见 [Lightsail 授权参考](https://docs.aws.amazon.com/service-authorization/latest/reference/list_lightsail.html)。
+创建时携带归属标签，因此需要 `lightsail:TagResource`。若 IAM 使用标签条件，需允许 `aws-panel:` 前缀的标签。启动、停止、重启和终止分别需要 `StartInstance`、`StopInstance`、`RebootInstance` 和 `DeleteInstance`。生命周期任务通过 `GetInstance` 和 `GetOperation` 核对结果。[Lightsail 授权参考](https://docs.aws.amazon.com/service-authorization/latest/reference/list_lightsail.html)
 
 ## EC2 实例与网络
 

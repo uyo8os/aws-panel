@@ -222,6 +222,12 @@ func Register(h *server.Hertz, deps Dependencies) {
 	h.POST("/api/v1/lightsail/plans", operateCloud(), csrf, launch.Prepare)
 	h.GET("/api/v1/lightsail/plans/:id", operateCloud(), launch.Plan)
 	h.POST("/api/v1/lightsail/plans/:id/submit", operateCloud(), csrf, launch.Submit)
+	h.POST("/lightsail/instance-plans", operateCloud(), csrf, launch.PrepareLifecycle)
+	h.GET("/lightsail/instance-plans/:id", operateCloud(), launch.LifecyclePlan)
+	h.POST("/lightsail/instance-plans/:id/submit", operateCloud(), csrf, launch.SubmitLifecycle)
+	h.POST("/api/v1/lightsail/instance-plans", operateCloud(), csrf, launch.PrepareLifecycle)
+	h.GET("/api/v1/lightsail/instance-plans/:id", operateCloud(), launch.LifecyclePlan)
+	h.POST("/api/v1/lightsail/instance-plans/:id/submit", operateCloud(), csrf, launch.SubmitLifecycle)
 
 	h.GET("/wavelength", operateCloud(), computeOps.Wavelength)
 	h.GET("/api/v1/wavelength/zones", operateCloud(), computeOps.WavelengthZones)

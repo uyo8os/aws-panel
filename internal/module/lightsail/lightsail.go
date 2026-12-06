@@ -17,6 +17,7 @@ import (
 
 type Deps = service.Deps
 type ExecutorDeps = service.ExecutorDeps
+type LifecycleExecutorDeps = service.LifecycleExecutorDeps
 type Cloud = source.Cloud
 type CatalogueParts = source.CatalogueParts
 type FirewallCloud = source.FirewallCloud
@@ -30,6 +31,9 @@ type Service interface {
 	Prepare(context.Context, int64, contract.CreateRequest) (contract.Preview, error)
 	Plan(context.Context, int64, string) (contract.Preview, error)
 	Submit(context.Context, int64, string, string, auth.RequestMeta) (oc.Job, error)
+	PrepareLifecycle(context.Context, int64, contract.LifecycleRequest) (contract.LifecyclePreview, error)
+	LifecyclePlan(context.Context, int64, string) (contract.LifecyclePreview, error)
+	SubmitLifecycle(context.Context, int64, string, string, auth.RequestMeta) (oc.Job, error)
 }
 
 func New(deps Deps) Service {
@@ -47,6 +51,14 @@ func NewExecutor(deps ExecutorDeps) oc.Executor {
 	}
 	return service.NewExecutor(deps)
 }
+
+func NewLifecycleExecutor(deps LifecycleExecutorDeps) oc.Executor {
+	if deps.Cloud == nil {
+		deps.Cloud = awsapi.Cloud{}
+	}
+	return service.NewLifecycleExecutor(deps)
+}
+
 func NewCloud() Cloud { return awsapi.Cloud{} }
 func NewRepository(connection kernel.Connection, guard kernel.ExecutionGuardFactory) repository.LightsailStore {
 	return repo.New(connection, guard)

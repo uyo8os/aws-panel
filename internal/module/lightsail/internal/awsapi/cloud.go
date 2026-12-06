@@ -332,12 +332,7 @@ func (Cloud) Create(ctx context.Context, cfg aws.Config, target contract.Target,
 	if err != nil {
 		return source.Created{}, err
 	}
-	result := source.Created{Operations: []source.Operation{}}
-	result.RequestID, _ = middleware.GetRequestIDMetadata(out.ResultMetadata)
-	for _, value := range out.Operations {
-		result.Operations = append(result.Operations, operation(value))
-	}
-	return result, nil
+	return operationReceipt(out.Operations, out.ResultMetadata), nil
 }
 func (Cloud) Operations(ctx context.Context, cfg aws.Config, name string) ([]source.Operation, error) {
 	result := []source.Operation{}

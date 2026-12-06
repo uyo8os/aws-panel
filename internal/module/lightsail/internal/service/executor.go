@@ -271,10 +271,16 @@ func decodeSpec(call oc.Call) (contract.StepSpec, error) {
 	return spec, nil
 }
 func (e *Executor) config(ctx context.Context, call oc.Call, write bool) (aws.Config, error) {
+	return configForCall(ctx, e.deps.Clients, call, write)
+}
+func configForCall(ctx context.Context, clients Clients, call oc.Call, write bool) (aws.Config, error) {
+	if call.Check == nil {
+		return aws.Config{}, oc.ErrLease
+	}
 	if err := call.Check(ctx); err != nil {
 		return aws.Config{}, err
 	}
-	return e.deps.Clients.ConfigForBound(ctx, call.ActorID, call.Target.Binding.ConnectionID, call.Target.Binding.Region, write, call.Target.Binding.Fingerprint, call.Check)
+	return clients.ConfigForBound(ctx, call.ActorID, call.Target.Binding.ConnectionID, call.Target.Binding.Region, write, call.Target.Binding.Fingerprint, call.Check)
 }
 func (e *Executor) Execute(ctx context.Context, call oc.Call) oc.Result {
 	if call.Kind == "firewall" {

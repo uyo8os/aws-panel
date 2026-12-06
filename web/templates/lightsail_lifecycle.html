@@ -1,0 +1,26 @@
+{{define "lightsail-lifecycle"}}
+<div class="page-header"><div class="container-xl">
+  <a class="small text-secondary" href="/lightsail">返回实例列表</a>
+  <h1 class="page-title mt-2">Lightsail 实例操作预览</h1>
+</div></div>
+<div class="page-body"><div class="container-xl"><section class="card"><div class="card-body p-4">
+  <dl class="facts">
+    <dt>操作</dt><dd>{{.Preview.Target.Action.Label}}</dd>
+    <dt>实例</dt><dd>{{.Preview.Target.Name}}</dd>
+    <dt>AWS 账号</dt><dd><code>{{.Preview.AWSAccountID}}</code></dd>
+    <dt>区域</dt><dd>{{.Preview.Target.Region}}</dd>
+    <dt>当前状态</dt><dd>{{resourceState .Preview.State}}</dd>
+    <dt>实例 ARN</dt><dd class="data-id text-break">{{.Preview.Target.ARN}}</dd>
+    <dt>预览有效期至</dt><dd>{{beijing .Preview.ExpiresAt}}</dd>
+  </dl>
+  {{$action := .Preview.Target.Action}}
+  {{if eq $action "terminate"}}<div class="alert alert-danger mt-3">终止会永久删除此实例及其自动快照。</div>
+  {{else if or (eq $action "start") (eq $action "stop")}}<p class="text-secondary mt-3">停止再启动后，未绑定静态 IP 的公网 IPv4 可能变化。</p>{{end}}
+  {{if not .Preview.CanSubmit}}<div class="alert alert-warning mt-3">当前为预览模式。开启云端写入后可提交任务。</div>{{end}}
+  <div id="lightsail-lifecycle-error" role="alert"></div>
+  <form method="post" action="/lightsail/instance-plans/{{.Preview.ID}}/submit" hx-post="/lightsail/instance-plans/{{.Preview.ID}}/submit" hx-target="#lightsail-lifecycle-error" hx-disabled-elt="find button">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <button class="btn {{if eq $action "terminate"}}btn-danger{{else}}btn-primary{{end}} mt-3" type="submit" {{if not .Preview.CanSubmit}}disabled{{end}}>确认{{.Preview.Target.Action.Label}}</button>
+  </form>
+</div></section></div></div>
+{{end}}

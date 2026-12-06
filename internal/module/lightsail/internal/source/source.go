@@ -18,10 +18,19 @@ type Operation struct {
 	Terminal                            bool
 	CreatedAt                           time.Time
 }
-type Created struct {
+type OperationReceipt struct {
 	Operations []Operation
 	RequestID  string
 }
+
+type Created = OperationReceipt
+
+type LifecycleCloud interface {
+	Instance(context.Context, aws.Config, string) (*Instance, error)
+	Manage(context.Context, aws.Config, contract.LifecycleAction, string) (OperationReceipt, error)
+	Operation(context.Context, aws.Config, string) (*Operation, error)
+}
+
 type Cloud interface {
 	Regions(context.Context, aws.Config) ([]contract.Region, error)
 	Catalogue(context.Context, aws.Config) (contract.Catalogue, error)
