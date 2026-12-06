@@ -20,6 +20,11 @@ import (
 	"github.com/uyo8os/aws-panel/pkg/httpx"
 )
 
+const (
+	secureSessionCookie = "__Host-aws-panel-session"
+	secureLoginCookie   = "__Host-aws-panel-login"
+)
+
 type Policy struct {
 	Origin        string
 	Host          string
@@ -37,7 +42,7 @@ func New(cfg config.Config) (*Policy, error) {
 		return nil, err
 	}
 	p := &Policy{
-		SessionCookie: "__Host-aws-panel-session", LoginCookie: "__Host-aws-panel-login",
+		SessionCookie: secureSessionCookie, LoginCookie: secureLoginCookie,
 		SessionTTL: cfg.Auth.SessionTTL, LoginWindow: cfg.Auth.LoginWindow}
 	var cookieScope string
 	if cfg.Auth.PublicURL == config.PublicURLAuto {
@@ -58,7 +63,11 @@ func New(cfg config.Config) (*Policy, error) {
 		p.SessionCookie = "aws_panel_session_dev_" + suffix
 		p.LoginCookie = "aws_panel_login_dev_" + suffix
 	}
-	for _, value := range cfg.HTTP.TrustedProxies {
+	trustedProxies := cfg.HTTP.TrustedProxies
+	if len(trustedProxies) == 0 {
+		trustedProxies = []string{"127.0.0.1", "::1"}
+	}
+	for _, value := range trustedProxies {
 		prefix, err := netip.ParsePrefix(value)
 		if err != nil {
 			address, _ := netip.ParseAddr(value)
@@ -123,17 +132,31 @@ func (p *Policy) SecureRequest(c *app.RequestContext) bool {
 	if conn, ok := c.GetConn().(network.ConnTLSer); ok && conn.ConnectionState().HandshakeComplete {
 		return true
 	}
-	peer, ok := address(c.RemoteAddr().String())
-	return ok && p.isTrusted(peer) && strings.EqualFold(strings.TrimSpace(string(c.GetHeader("X-Forwarded-Proto"))), "https")
+	return p.forwardedProtoIs(c, "https")
 }
+
+func (p *Policy) forwardedProtoIs(c *app.RequestContext, scheme string) bool {
+	peer, ok := address(c.RemoteAddr().String())
+	return ok && p.isTrusted(peer) && strings.EqualFold(strings.TrimSpace(string(c.GetHeader("X-Forwarded-Proto"))), scheme)
+}
+
 func (p *Policy) requestOrigin(c *app.RequestContext) string {
 	host := string(c.Request.Host())
 	if p.directIPPort != 0 {
-		if p.directIPPort == 80 && !strings.Contains(host, ":") {
+		if p.SecureRequest(c) {
+			if canonical := canonicalHost("https", host); canonical != "" {
+				return "https://" + canonical
+			}
+			return ""
+		}
+		if !strings.Contains(host, ":") {
 			host += ":80"
 		}
 		endpoint, err := netip.ParseAddrPort(host)
-		if err != nil || !endpoint.Addr().Is4() || endpoint.Addr().IsUnspecified() || endpoint.Port() != p.directIPPort {
+		if err != nil || !endpoint.Addr().Is4() || endpoint.Addr().IsUnspecified() || endpoint.Port() == 0 {
+			return ""
+		}
+		if endpoint.Port() != p.directIPPort && !p.forwardedProtoIs(c, "http") {
 			return ""
 		}
 		return "http://" + canonicalHost("http", endpoint.String())
@@ -163,16 +186,28 @@ func (p *Policy) SameOrigin(c *app.RequestContext) bool {
 	u, err := url.Parse(value)
 	return err == nil && u.User == nil && u.Host != "" && (!originHeader || (u.Path == "" && u.RawQuery == "" && u.Fragment == "")) && canonicalOrigin(u) == expected
 }
-func (p *Policy) SessionToken(c *app.RequestContext) string { return string(c.Cookie(p.SessionCookie)) }
+func (p *Policy) requestCookies(c *app.RequestContext) (session, login string, secure bool) {
+	if p.directIPPort != 0 && p.SecureRequest(c) {
+		return secureSessionCookie, secureLoginCookie, true
+	}
+	return p.SessionCookie, p.LoginCookie, p.Secure
+}
+
+func (p *Policy) SessionToken(c *app.RequestContext) string {
+	session, _, _ := p.requestCookies(c)
+	return string(c.Cookie(session))
+}
+
 func (p *Policy) LoginCSRF(c *app.RequestContext) (string, error) {
-	raw := string(c.Cookie(p.LoginCookie))
+	_, login, secure := p.requestCookies(c)
+	raw := string(c.Cookie(login))
 	if !token.Valid(raw) {
 		var err error
 		raw, err = token.New()
 		if err != nil {
 			return "", err
 		}
-		p.cookie(c, p.LoginCookie, raw, time.Now().Add(time.Hour), http.SameSiteStrictMode)
+		setCookie(c, login, raw, time.Now().Add(time.Hour), http.SameSiteStrictMode, secure)
 	}
 	return token.CSRF(raw, "login"), nil
 }
@@ -180,9 +215,10 @@ func (p *Policy) CheckCSRF(c *app.RequestContext, login bool) bool {
 	if !p.SameOrigin(c) {
 		return false
 	}
-	name, purpose := p.SessionCookie, "session"
+	sessionName, loginName, _ := p.requestCookies(c)
+	name, purpose := sessionName, "session"
 	if login {
-		name, purpose = p.LoginCookie, "login"
+		name, purpose = loginName, "login"
 	}
 	provided := string(c.GetHeader("X-CSRF-Token"))
 	if provided == "" {
@@ -191,19 +227,21 @@ func (p *Policy) CheckCSRF(c *app.RequestContext, login bool) bool {
 	return token.VerifyCSRF(string(c.Cookie(name)), purpose, provided)
 }
 func (p *Policy) SetSession(c *app.RequestContext, raw string, expires time.Time) {
-	p.cookie(c, p.SessionCookie, raw, expires, http.SameSiteLaxMode)
-	p.clear(c, p.LoginCookie, http.SameSiteStrictMode)
+	session, login, secure := p.requestCookies(c)
+	setCookie(c, session, raw, expires, http.SameSiteLaxMode, secure)
+	clearCookie(c, login, http.SameSiteStrictMode, secure)
 }
 func (p *Policy) ClearSession(c *app.RequestContext) {
-	p.clear(c, p.SessionCookie, http.SameSiteLaxMode)
+	session, _, secure := p.requestCookies(c)
+	clearCookie(c, session, http.SameSiteLaxMode, secure)
 }
-func (p *Policy) cookie(c *app.RequestContext, name, value string, expires time.Time, sameSite http.SameSite) {
-	cookie := http.Cookie{Name: name, Value: value, Path: "/", Secure: p.Secure, HttpOnly: true, SameSite: sameSite,
+func setCookie(c *app.RequestContext, name, value string, expires time.Time, sameSite http.SameSite, secure bool) {
+	cookie := http.Cookie{Name: name, Value: value, Path: "/", Secure: secure, HttpOnly: true, SameSite: sameSite,
 		Expires: expires, MaxAge: int(time.Until(expires).Seconds())}
 	c.Response.Header.Add("Set-Cookie", cookie.String())
 }
-func (p *Policy) clear(c *app.RequestContext, name string, sameSite http.SameSite) {
-	cookie := http.Cookie{Name: name, Value: "", Path: "/", Secure: p.Secure, HttpOnly: true, SameSite: sameSite,
+func clearCookie(c *app.RequestContext, name string, sameSite http.SameSite, secure bool) {
+	cookie := http.Cookie{Name: name, Value: "", Path: "/", Secure: secure, HttpOnly: true, SameSite: sameSite,
 		Expires: time.Unix(1, 0), MaxAge: -1}
 	c.Response.Header.Add("Set-Cookie", cookie.String())
 }

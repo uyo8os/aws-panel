@@ -5,7 +5,8 @@ secrets:
 http:
   address: 0.0.0.0:2087
   shutdown_timeout: 10s
-  trusted_proxies: []
+  # Loopback proxies are trusted by default. A list here replaces that default.
+  # trusted_proxies: [127.0.0.1/32, "::1/128"]
 auth:
   public_url: auto
   session_ttl: 12h

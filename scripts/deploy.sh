@@ -189,7 +189,6 @@ write_configuration() {
 # Managed database, Redis and keyring settings are loaded from backend.env.
 http:
   address: 0.0.0.0:$http_port
-  trusted_proxies: []
 auth:
   public_url: auto
 cloud:

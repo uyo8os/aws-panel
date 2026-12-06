@@ -41,11 +41,24 @@
 
 在服务器安全组和防火墙放行入站 TCP `2087` 后，打开 `http://<服务器公网IPv4>:2087`，使用 `admin` 和安装时输出的随机密码登录。
 
+也可以在同机的坤面板或 Nginx 中把站点转发到 `http://127.0.0.1:2087`。默认配置支持公网 IPv4 的 HTTP 和域名的 HTTPS。HTTPS 证书配置在代理站点上。[反向代理配置与旧版本升级](docs/deployment.md#https-与反向代理)
+
 1. 在“账号与代理”中按需添加代理，然后点击“添加账号”，填写名称和 Access Key 即可接入；账号 ID 自动推算，保存后立即验证身份。
 2. 在“成员”中添加团队成员，并在账号的“访问权限”中授予 read 或 operate。
 3. 在“概览”中刷新账号池，或在“实例”中同步资源。
 
-在 `/etc/aws-panel/aws-panel.yaml` 中配置 HTTPS 访问和云端写入权限，修改后运行 `sudo systemctl restart aws-panel`。配置和备份说明见[部署与配置](docs/deployment.md)。
+应用配置文件位于 `/etc/aws-panel/aws-panel.yaml`，修改后运行 `sudo systemctl restart aws-panel`。[部署与配置](docs/deployment.md)
+
+## 常用管理命令
+
+| 操作 | 命令 |
+| --- | --- |
+| 查看状态 | `sudo systemctl status aws-panel` |
+| 启动 / 停止 / 重启 | `sudo systemctl start aws-panel` / `sudo systemctl stop aws-panel` / `sudo systemctl restart aws-panel` |
+| 跟踪应用日志 | `sudo tail -f /var/log/aws-panel/app.log` |
+| 查看已安装版本 | `/opt/aws-panel/aws-panel version` |
+
+更多命令包括开机启动、检查依赖服务和验证面板就绪状态。[完整管理命令](docs/deployment.md#常用管理命令)
 
 ## 升级与卸载
 
@@ -65,7 +78,7 @@ sudo aws-panel-deploy uninstall --yes
 
 版本号从 [VERSION](internal/app/buildinfo/VERSION) 嵌入程序。发布新版本时，把该文件改成 `X.Y.Z`，同步更新 [Publish release](.github/workflows/publish-release.yml) 中输入框的默认值 `vX.Y.Z`，再把改动合入默认分支。
 
-- **标签触发**。在包含目标版本的提交上创建并推送标签，例如 `git tag v0.1.2` 和 `git push origin refs/tags/v0.1.2`。
+- **标签触发**。在包含目标版本的提交上创建并推送标签，例如 `git tag v0.1.3` 和 `git push origin refs/tags/v0.1.3`。
 - **手动触发**。在仓库的 **Actions → Publish release → Run workflow** 中选择分支并填写 **Stable version tag (vX.Y.Z)**。标签缺失时，工作流在测试和构建通过后创建指向所选提交的标签。标签指向不同提交，或已有同名 Release 或草稿时，工作流会报错停止。
 
 发布工作流在 x86_64 构建作业内运行 Go 单元测试。两个架构都运行构建出的程序来核对版本，全部通过后上传归档、安装脚本和 `SHA256SUMS`，并设为 **Latest**。上传中断若留下草稿，处理该草稿后再重试。

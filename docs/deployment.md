@@ -16,13 +16,33 @@ AWS Panel 是一个 Go 二进制，在同一进程中运行 HTTP 服务、任务
 
 放行服务器防火墙和云安全组的入站 TCP `2087` 后，可访问 `http://<服务器公网IPv4>:2087`。直连使用明文 HTTP，可按[反向代理设置](#https-与反向代理)配置 HTTPS 加密。
 
-用 `sudo systemctl status aws-panel aws-panel-postgres aws-panel-redis` 查看服务。修改应用配置后运行 `sudo systemctl restart aws-panel`。使用固定 `auth.public_url` 时，修改访问端口后也要同步调整该地址。
+## 常用管理命令
+
+以下命令适用于一键安装的实例。
+
+| 操作 | 命令 |
+| --- | --- |
+| 查看面板及依赖服务状态 | `sudo systemctl status aws-panel aws-panel-postgres aws-panel-redis` |
+| 启动面板 | `sudo systemctl start aws-panel` |
+| 停止面板 | `sudo systemctl stop aws-panel` |
+| 重启面板并加载新配置 | `sudo systemctl restart aws-panel` |
+| 启用 / 关闭开机启动 | `sudo systemctl enable aws-panel` / `sudo systemctl disable aws-panel` |
+| 编辑应用配置 | `sudoedit /etc/aws-panel/aws-panel.yaml` |
+| 查看服务使用的配置文件 | `sudo systemctl show aws-panel.service -p ExecStart` |
+| 查看 systemd 服务日志 | `sudo journalctl -u aws-panel.service -n 100 --no-pager` |
+| 跟踪应用日志 | `sudo tail -f /var/log/aws-panel/app.log` |
+| 查看 PostgreSQL 和 Redis 日志 | `sudo tail -n 100 /var/log/aws-panel/postgres.log /var/log/aws-panel/redis.log` |
+| 检查本机就绪状态 | `sudo /opt/aws-panel/aws-panel --config /etc/aws-panel/aws-panel.yaml healthcheck` |
+| 查看已安装版本 | `/opt/aws-panel/aws-panel version` |
+| 升级到最新稳定版 | `sudo aws-panel-deploy upgrade` |
+
+应用、PostgreSQL 和 Redis 的详细日志写入 `/var/log/aws-panel`，服务启动和退出记录可在 systemd 日志中查看。完整卸载命令见下一节。
 
 ## 升级与完整卸载
 
 ```sh
 sudo aws-panel-deploy upgrade        # 最新稳定版
-# sudo aws-panel-deploy upgrade v0.1.2  # 指定版本
+# sudo aws-panel-deploy upgrade v0.1.3  # 指定版本
 sudo aws-panel-deploy uninstall --yes  # 永久删除该实例与数据
 ```
 
@@ -73,8 +93,8 @@ make build
 | 配置 | 环境变量 | 默认值 |
 | --- | --- | --- |
 | `http.address` | `AWS_PANEL_HTTP_ADDRESS` | `0.0.0.0:2087` |
-| `http.trusted_proxies` | `AWS_PANEL_TRUSTED_PROXIES` | 空 |
-| `auth.public_url` | `AWS_PANEL_PUBLIC_URL` | `auto`，通过 IPv4 地址和监听端口进行 HTTP 直连 |
+| `http.trusted_proxies` | `AWS_PANEL_TRUSTED_PROXIES` | `127.0.0.1`、`::1`，配置非空列表可替换默认值 |
+| `auth.public_url` | `AWS_PANEL_PUBLIC_URL` | `auto`，自动识别 IPv4 HTTP 直连和受信代理转发的访问地址 |
 | `auth.session_ttl` | — | `12h`，可设 5 分钟至 7 天 |
 | `auth.login_window` / `login_ip_limit` / `login_account_limit` | — | 15 分钟内每 IP 60 次、每用户名 10 次 |
 | `database.host` / `port` | `AWS_PANEL_DB_HOST` / `AWS_PANEL_DB_PORT` | `127.0.0.1` / `5432` |
@@ -95,9 +115,40 @@ make build
 
 ## HTTPS 与反向代理
 
-`auth.public_url` 为 `auto` 时，面板允许通过 IPv4 地址和监听端口进行 HTTP 直连，并检查登录请求的来源是否与访问地址一致。使用固定 URL 时，协议、主机和端口必须与浏览器的访问地址完全一致。固定的 HTTP 地址仅支持 localhost 或回环 IP。HTTPS 部署使用带 `__Host-` 前缀的 Secure、HttpOnly、SameSite Cookie。
+默认配置 `auth.public_url: auto` 支持以下访问方式。
 
-TLS 在反向代理终止时，代理需保留 `Host`、设置 `X-Forwarded-Proto`，并把代理的确切 IP / CIDR 写入 `http.trusted_proxies`。默认不信任任何转发头。
+| 浏览器入口 | 要配置的位置 |
+| --- | --- |
+| `http://<服务器公网IPv4>:2087` | 放行 `2087`，直接访问 AWS Panel |
+| `http://<服务器公网IPv4>` 或 IPv4 自定义端口 | 在同机代理创建对应 HTTP 入口，转发到 `127.0.0.1:2087` |
+| `https://panel.example.com` 或 HTTPS 自定义端口 | 在同机代理配置域名、匹配的证书和 HTTPS 入口，转发到 `127.0.0.1:2087` |
+
+**同机 Nginx 或坤面板**的反代目标填 `http://127.0.0.1:2087`。在站点配置中保留下面的转发头。`Host` 保留浏览器访问的主机和显式端口，`X-Forwarded-Proto` 传递代理收到的协议，`X-Forwarded-For` 供面板记录客户端地址。保存并应用站点配置即可使用默认模式。
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:2087;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+域名接入 Cloudflare 时，HTTPS 站点可使用 **Full (strict)** 让 Cloudflare 通过 HTTPS 连接 Nginx。源站证书须有效并覆盖该域名，Nginx 才能按实际连接传递 `https`。[Cloudflare 回源配置](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/)
+
+**已有安装升级**后，旧配置中的空代理列表 `trusted_proxies: []` 同样启用本机代理默认值。若曾将 `auth.public_url` 固定为某个地址，而现在希望自动识别 IP 和域名，可将它一次改回 `auto` 并重启服务。环境变量 `AWS_PANEL_PUBLIC_URL` 和 `AWS_PANEL_TRUSTED_PROXIES` 优先于 YAML。
+
+**非回环代理**需要在 `http.trusted_proxies` 填写 AWS Panel 实际看到的代理 IP 或范围，配置的列表会替换默认值。要固定唯一的 HTTPS 登录入口，可把 `auth.public_url` 设为完整的 `https://` 地址，包含实际使用的非默认端口。登录与写操作继续检查浏览器来源，HTTPS 使用带 `__Host-` 前缀的 Secure、HttpOnly、SameSite Cookie。
+
+遇到 `INVALID_ORIGIN` 时，可从服务器本机验证 Nginx 所需的地址和协议头。将示例域名替换为站点的实际域名，正常应返回 `200`。
+
+```sh
+curl --noproxy '*' -sS -o /dev/null -w '%{http_code}\n' \
+  -H 'Host: panel.example.com' -H 'X-Forwarded-Proto: https' \
+  http://127.0.0.1:2087/login
+```
+
+本机检查通过后，核对启用的 Nginx 站点是否传递同样的 `Host` 和协议。若本机检查返回 `400`，查看已安装版本、systemd 读取的配置路径和上述两个环境变量。
 
 ## 云端写入开关
 
